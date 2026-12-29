@@ -517,7 +517,7 @@ pub fn hertz(midi: f64) -> f64 {
 /// Leaves the sound alone up to 0.8 and rounds off what the limiter lets past,
 /// so that nothing ever clips: the TypeScript's `ROUNDED`.
 pub fn rounded_curve() -> Vec<f64> {
-    let out: Vec<f64> = []
+    let out = Vec.filled<f64>(2049u64, 0.0)
     let i: u64 = 0
     while i < 2049u64 {
         let x = i.to_f64() / 1024.0 - 1.0
@@ -526,7 +526,7 @@ pub fn rounded_curve() -> Vec<f64> {
         } else {
             std.f64.copysign(0.8 + 0.2 * std.f64.tanh((std.f64.abs(x) - 0.8) / 0.2), x)
         }
-        out.push(y)
+        out[i] = y
         i += 1
     }
     out
@@ -535,10 +535,10 @@ pub fn rounded_curve() -> Vec<f64> {
 /// Turns a bend, as a part of an octave either way, into how much faster a
 /// recording must play: the TypeScript's `FASTER`.
 pub fn faster_curve() -> Vec<f64> {
-    let out: Vec<f64> = []
+    let out = Vec.filled<f64>(2049u64, 0.0)
     let i: u64 = 0
     while i < 2049u64 {
-        out.push(std.f64.pow(2.0, i.to_f64() / 1024.0 - 1.0) - 1.0)
+        out[i] = std.f64.pow(2.0, i.to_f64() / 1024.0 - 1.0) - 1.0
         i += 1
     }
     out
@@ -566,15 +566,15 @@ pub fn shape(curve: [f64], x: f64) -> f64 {
 /// each from its own seed, interleaved left and right.
 pub fn air_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
     let len = std.f64.floor(seconds * sample_rate).to_u64()
-    let out: Vec<f32> = []
+    let out = Vec.filled<f32>(2u64 * len, 0.0f32)
     let left = noise_seed(0u32)
     let right = noise_seed(1u32)
     let i: u64 = 0
     while i < len {
         left = noise_step(left)
         right = noise_step(right)
-        out.push(noise_value(left).to_f32())
-        out.push(noise_value(right).to_f32())
+        out[2u64 * i] = noise_value(left).to_f32()
+        out[2u64 * i + 1u64] = noise_value(right).to_f32()
         i += 1
     }
     out
@@ -585,7 +585,7 @@ pub fn air_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
 /// it, interleaved left and right.
 pub fn echo_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
     let len = std.f64.floor(seconds * sample_rate).to_u64()
-    let out: Vec<f32> = []
+    let out = Vec.filled<f32>(2u64 * len, 0.0f32)
     let left = noise_seed(0u32)
     let right = noise_seed(1u32)
     let i: u64 = 0
@@ -594,8 +594,8 @@ pub fn echo_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
         let shape = std.f64.min(1.0, t / 0.02) * std.f64.exp(-t * 1.9)
         left = noise_step(left)
         right = noise_step(right)
-        out.push((noise_value(left) * shape).to_f32())
-        out.push((noise_value(right) * shape).to_f32())
+        out[2u64 * i] = (noise_value(left) * shape).to_f32()
+        out[2u64 * i + 1u64] = (noise_value(right) * shape).to_f32()
         i += 1
     }
     out
@@ -654,12 +654,7 @@ pub fn limit(mut buf: Vec<f32>, sample_rate: f64) {
     // deep compression: `ratio - 1` times the release rate.
     let release_rate = 1.0 + (RATIO - 1.0) * k_release
     // The look-ahead delay line, holding both channels of the past.
-    let ring: Vec<f32> = []
-    let filled: u64 = 0
-    while filled < delay * 2u64 {
-        ring.push(0.0f32)
-        filled += 1
-    }
+    let ring = Vec.filled<f32>(delay * 2u64, 0.0f32)
     let detector = 0.0
     let gain = 1.0
     let write: u64 = 0

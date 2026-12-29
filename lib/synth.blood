@@ -723,14 +723,8 @@ priv fn bowl(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64
 pub fn play_all(notes: [raga.Note], seconds: f64, sample_rate: u32, set: Settings) -> Mix {
     let sr = sample_rate.to_f64()
     let frames = std.f64.round(seconds * sr).to_u64()
-    let dry: Vec<f32> = []
-    let room: Vec<f32> = []
-    let fill: u64 = 0
-    while fill < 2u64 * frames {
-        dry.push(0.0f32)
-        room.push(0.0f32)
-        fill += 1
-    }
+    let dry = Vec.filled<f32>(2u64 * frames, 0.0f32)
+    let room = Vec.filled<f32>(2u64 * frames, 0.0f32)
     let mix = Mix { dry, room, frames, sample_rate: sr }
     let air = raga.dsp.air_buffer(5.0, sr)
     let faster = raga.dsp.faster_curve()

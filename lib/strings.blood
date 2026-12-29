@@ -45,12 +45,7 @@ priv fn pluck_string(wanted: f64, rate: f64) -> Pluck {
     // would sound like different guitars. Each sample holds an f32, so each
     // addition rounds as the TypeScript's Float32Array did.
     let len = loop_len.to_u64()
-    let wave: Vec<f32> = []
-    let zero: u64 = 0
-    while zero < len {
-        wave.push(0.0f32)
-        zero += 1
-    }
+    let wave = Vec.filled<f32>(len, 0.0f32)
     let n: u64 = 1
     while n.to_f64() < loop_len * 0.5 && n.to_f64() * hertz < TOP_HERTZ {
         let turn = std.f64.TAU * n.to_f64() / loop_len
@@ -83,7 +78,7 @@ priv fn pluck_string(wanted: f64, rate: f64) -> Pluck {
 
     // The recording itself: the loop runs round, dulled a little each lap.
     let out_len = std.f64.floor(SECONDS * rate).to_u64()
-    let out: Vec<f32> = []
+    let out = Vec.filled<f32>(out_len, 0.0f32)
     let before = 0.0
     let at: u64 = 0
     let i: u64 = 0
@@ -93,7 +88,7 @@ priv fn pluck_string(wanted: f64, rate: f64) -> Pluck {
         before = now
         at = if at + 1u64 == len { 0u64 } else { at + 1u64 }
         // Evens out the pluck a little against the ring after it.
-        out.push(std.f64.tanh(now * 1.5).to_f32())
+        out[i] = std.f64.tanh(now * 1.5).to_f32()
         i += 1
     }
     // Ends in silence, and not in a click.

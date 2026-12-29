@@ -30,13 +30,16 @@ pub struct Echo {
     scale: f64,
     /// The FFT length the other fields were built for; 0 until prepared.
     size: u64,
-    /// Bit-reversed index for each position, to undo the DIF's order.
-    rev: Vec<u32>,
-    /// Twiddles for every stage, largest span first, packed end to end:
-    /// stage for span `s` starts at `size - s` and has `s / 2` entries.
-    /// `tw_r` is cos, `tw_i` is sin of the positive turn.
+    /// The base twiddles for the largest stage, `size / 2` entries each:
+    /// cos and sin of `TAU * k / size`. Smaller stages gather their strided
+    /// subsample into the scratch tables below so their butterflies stay
+    /// contiguous.
     tw_r: Vec<f64>,
     tw_i: Vec<f64>,
+    /// Contiguous twiddles for the current smaller stage, `size / 4` entries
+    /// each at most.
+    tw_sr: Vec<f64>,
+    tw_si: Vec<f64>,
     /// The response's left and right half spectra: `size / 2 + 1` bins each,
     /// in natural order, with the convolution scale and `1 / size` folded in.
     hl_r: Vec<f64>,
@@ -98,30 +101,22 @@ fn choose_size(frames: u64, ir_frames: u64) -> u64 {
     best_n
 }
 
-/// Fills the bit-reversed index table: `rev[i]` is the `bits`-bit reversal
-/// of `i`.
-@overflow(wrap)
-fn build_rev(mut rev: [u32], n: u64) requires rev.len() >= n requires n >= 2u64 {
-    let bits = log2_pow2(n)
-    let i: u64 = 1
-    while i < n {
-        let prev = rev[i >> 1u64].to_u64()
-        let bit = (i & 1u64) << (bits - 1u64)
-        rev[i] = (prev >> 1u64 | bit).to_u32()
-        i += 1
-    }
-}
-
 /// Turns a forward DIF spectrum from bit-reversed order into natural order
-/// (or the other way, as the permutation is its own inverse).
+/// (or the other way, as the permutation is its own inverse). The index is
+/// followed a bit at a time, so no reversal table is kept.
 @overflow(wrap)
-fn bitrev_swap(mut re: [f64], mut im: [f64], rev: [u32], n: u64)
+fn bitrev_swap(mut re: [f64], mut im: [f64], n: u64)
     requires re.len() >= n
-    requires im.len() >= n
-    requires rev.len() >= n {
+    requires im.len() >= n {
+    let j: u64 = 0
     let i: u64 = 1
     while i < n {
-        let j = rev[i].to_u64()
+        let bit = n >> 1u64
+        while (j & bit) != 0u64 {
+            j ^= bit
+            bit >>= 1u64
+        }
+        j ^= bit
         if i < j {
             let tr = re[i]
             re[i] = re[j]
@@ -136,18 +131,38 @@ fn bitrev_swap(mut re: [f64], mut im: [f64], rev: [u32], n: u64)
 
 /// Forward FFT, decimation in frequency: natural input, bit-reversed output.
 /// The difference in each butterfly is multiplied by `exp(-i * turn)`.
+/// Twiddles come from the half-length base table: the largest stage reads it
+/// directly, and every smaller stage gathers its strided subsample into the
+/// contiguous scratch tables.
 @overflow(wrap)
-fn fft_dif(mut re: [f64], mut im: [f64], tw_r: [f64], tw_i: [f64], n: u64)
-    requires re.len() >= n
+fn fft_dif(
+    mut re: [f64],
+    mut im: [f64],
+    tw_r: [f64],
+    tw_i: [f64],
+    mut sr: [f64],
+    mut si: [f64],
+    n: u64,
+) requires re.len() >= n
     requires im.len() >= n
-    requires tw_r.len() >= n - 1u64
-    requires tw_i.len() >= n - 1u64 {
+    requires tw_r.len() >= n / 2u64
+    requires tw_i.len() >= n / 2u64 {
     let span = n
+    let step: u64 = 1
     while span >= 2u64 {
         let half = span / 2u64
-        let off = n - span
-        let wr = tw_r[off..off + half]
-        let wi = tw_i[off..off + half]
+        if span != n {
+            let m: u64 = 0
+            let idx: u64 = 0
+            while m < half {
+                sr[m] = tw_r[idx]
+                si[m] = tw_i[idx]
+                m += 1
+                idx += step
+            }
+        }
+        let wr = if span == n { tw_r[0..half] } else { sr[0..half] }
+        let wi = if span == n { tw_i[0..half] } else { si[0..half] }
         let base: u64 = 0
         while base + span <= n {
             let k: u64 = 0
@@ -171,23 +186,41 @@ fn fft_dif(mut re: [f64], mut im: [f64], tw_r: [f64], tw_i: [f64], n: u64)
             base += span
         }
         span = span / 2u64
+        step *= 2u64
     }
 }
 
 /// Inverse FFT, decimation in time: bit-reversed input, natural output. No
 /// scaling is done here: the caller folds `1 / n` into the response spectrum.
 @overflow(wrap)
-fn fft_dit(mut re: [f64], mut im: [f64], tw_r: [f64], tw_i: [f64], n: u64)
-    requires re.len() >= n
+fn fft_dit(
+    mut re: [f64],
+    mut im: [f64],
+    tw_r: [f64],
+    tw_i: [f64],
+    mut sr: [f64],
+    mut si: [f64],
+    n: u64,
+) requires re.len() >= n
     requires im.len() >= n
-    requires tw_r.len() >= n - 1u64
-    requires tw_i.len() >= n - 1u64 {
+    requires tw_r.len() >= n / 2u64
+    requires tw_i.len() >= n / 2u64 {
     let span = 2u64
+    let step = n / 2u64
     while span <= n {
         let half = span / 2u64
-        let off = n - span
-        let wr = tw_r[off..off + half]
-        let wi = tw_i[off..off + half]
+        if span != n {
+            let m: u64 = 0
+            let idx: u64 = 0
+            while m < half {
+                sr[m] = tw_r[idx]
+                si[m] = tw_i[idx]
+                m += 1
+                idx += step
+            }
+        }
+        let wr = if span == n { tw_r[0..half] } else { sr[0..half] }
+        let wi = if span == n { tw_i[0..half] } else { si[0..half] }
         let base: u64 = 0
         while base + span <= n {
             let k: u64 = 0
@@ -211,6 +244,7 @@ fn fft_dit(mut re: [f64], mut im: [f64], tw_r: [f64], tw_i: [f64], n: u64)
             base += span
         }
         span *= 2u64
+        step = step / 2u64
     }
 }
 
@@ -219,6 +253,8 @@ fn fft_dit(mut re: [f64], mut im: [f64], tw_r: [f64], tw_i: [f64], n: u64)
 /// matching response spectrum, and packs the products back for one inverse
 /// transform. Both the bin `k` and its conjugate partner `n - k` are written
 /// in the same iteration, so no separate half-spectrum buffers are needed.
+/// The bit-reversed storage positions are followed a bit at a time; for the
+/// partner, `rev(n - k) = (n - 1) ^ rev(k - 1)`.
 @overflow(wrap)
 fn spectrum_product(
     mut re: [f64],
@@ -227,21 +263,27 @@ fn spectrum_product(
     hli: [f64],
     hrr: [f64],
     hri: [f64],
-    rev: [u32],
     n: u64,
 ) requires re.len() >= n
     requires im.len() >= n
     requires hlr.len() >= n / 2u64 + 1u64
     requires hli.len() >= n / 2u64 + 1u64
     requires hrr.len() >= n / 2u64 + 1u64
-    requires hri.len() >= n / 2u64 + 1u64
-    requires rev.len() >= n {
+    requires hri.len() >= n / 2u64 + 1u64 {
     let half = n / 2u64
+    let mask = n - 1u64
+    let rk: u64 = 0
     let k: u64 = 1
     while k < half {
-        let m = n - k
-        let sk = std.num.min(rev[k].to_u64(), n - 1u64)
-        let sm = std.num.min(rev[m].to_u64(), n - 1u64)
+        let prev = rk
+        let bit = n >> 1u64
+        while (rk & bit) != 0u64 {
+            rk ^= bit
+            bit >>= 1u64
+        }
+        rk ^= bit
+        let sk = rk
+        let sm = mask ^ prev
         let zr = re[sk]
         let zi = im[sk]
         let mr = re[sm]
@@ -264,13 +306,12 @@ fn spectrum_product(
         im[sm] = blr - ali
         k += 1
     }
-    // DC and Nyquist bins are real and conjugate to themselves.
-    let s0 = std.num.min(rev[0u64].to_u64(), n - 1u64)
-    re[s0] = re[s0] * hlr[0u64]
-    im[s0] = im[s0] * hrr[0u64]
-    let sh = std.num.min(rev[half].to_u64(), n - 1u64)
-    re[sh] = re[sh] * hlr[half]
-    im[sh] = im[sh] * hrr[half]
+    // DC and Nyquist bins are real and conjugate to themselves. Their
+    // bit-reversed positions are 0 and 1.
+    re[0u64] = re[0u64] * hlr[0u64]
+    im[0u64] = im[0u64] * hrr[0u64]
+    re[1u64] = re[1u64] * hlr[half]
+    im[1u64] = im[1u64] * hrr[half]
 }
 
 /// One overlap-save chunk: zero lead-in, the new input frames, zero tail.
@@ -343,33 +384,19 @@ fn store_chunk(
 fn Echo.prepare(mut e: Echo, n: u64) {
     let half = n / 2u64
     let bins = half + 1u64
-    let rev = Vec.filled<u32>(n, 0u32)
-    build_rev(mut rev.view_of_mut(), n)
-    let tw_r = Vec.filled<f64>(n - 1u64, 0.0)
-    let tw_i = Vec.filled<f64>(n - 1u64, 0.0)
+    let scratch_len = std.num.max(1u64, n / 4u64)
+    let tw_r = Vec.filled<f64>(half, 0.0)
+    let tw_i = Vec.filled<f64>(half, 0.0)
+    let tw_sr = Vec.filled<f64>(scratch_len, 0.0)
+    let tw_si = Vec.filled<f64>(scratch_len, 0.0)
     // The largest stage's twiddles straight from sin and cos; every smaller
-    // stage is a subsample of these (the same angles at a wider spacing).
+    // stage gathers its subsample into the contiguous scratch tables.
     let k: u64 = 0
     while k < half {
         let turn = std.f64.TAU * k.to_f64() / n.to_f64()
         tw_r[k] = std.f64.cos(turn)
         tw_i[k] = std.f64.sin(turn)
         k += 1
-    }
-    let bits = log2_pow2(n)
-    let j: u64 = 1
-    while j < bits {
-        let span = n >> j
-        let count = span / 2u64
-        let off = n - span
-        let s: u64 = 0
-        while s < count {
-            let src = s << j
-            tw_r[off + s] = tw_r[src]
-            tw_i[off + s] = tw_i[src]
-            s += 1
-        }
-        j += 1
     }
     let hl_r = Vec.filled<f64>(bins, 0.0)
     let hl_i = Vec.filled<f64>(bins, 0.0)
@@ -390,8 +417,16 @@ fn Echo.prepare(mut e: Echo, n: u64) {
         }
         t += 1
     }
-    fft_dif(mut re.view_of_mut(), mut im.view_of_mut(), tw_r.view_of(), tw_i.view_of(), n)
-    bitrev_swap(mut re.view_of_mut(), mut im.view_of_mut(), rev.view_of(), n)
+    fft_dif(
+        mut re.view_of_mut(),
+        mut im.view_of_mut(),
+        tw_r.view_of(),
+        tw_i.view_of(),
+        mut tw_sr.view_of_mut(),
+        mut tw_si.view_of_mut(),
+        n,
+    )
+    bitrev_swap(mut re.view_of_mut(), mut im.view_of_mut(), n)
     // Pull the two channels' half spectra out of the packed transform.
     let bin: u64 = 0
     while bin < bins {
@@ -407,9 +442,10 @@ fn Echo.prepare(mut e: Echo, n: u64) {
         bin += 1
     }
     e.size = n
-    e.rev = rev
     e.tw_r = tw_r
     e.tw_i = tw_i
+    e.tw_sr = tw_sr
+    e.tw_si = tw_si
     e.hl_r = hl_r
     e.hl_i = hl_i
     e.hr_r = hr_r
@@ -424,9 +460,24 @@ fn Echo.prepare(mut e: Echo, n: u64) {
 /// RMS power over every channel, calibrated to 0.00125 and to 44100, with
 /// 0.000125 as the floor.
 pub fn echo_new(ir: [f32], sample_rate: f64) -> Echo {
+    let saved = Vec.filled<f32>(ir.len(), 0.0f32)
+    let i: u64 = 0
+    while i < ir.len() {
+        saved[i] = ir[i]
+        i += 1
+    }
+    echo_from_buffer(saved, sample_rate)
+}
+
+/// The echo of the room from a response buffer already owned: keeps the
+/// buffer instead of copying it.
+pub fn echo_from_buffer(move ir: Vec<f32>, sample_rate: f64) -> Echo {
     let sum = 0.0
-    for s in ir {
-        sum += s.to_f64() * s.to_f64()
+    let i: u64 = 0
+    while i < ir.len() {
+        let s = ir[i].to_f64()
+        sum += s * s
+        i += 1
     }
     let power = std.f64.sqrt(sum / ir.len().to_f64())
     if !(power >= 0.000125) {
@@ -434,20 +485,15 @@ pub fn echo_new(ir: [f32], sample_rate: f64) -> Echo {
     }
     let scale = (1.0 / power) * 0.00125 * (44100.0 / sample_rate)
     let frames = ir.len() / 2u64
-    let saved: Vec<f32> = []
-    let i: u64 = 0
-    while i < ir.len() {
-        saved.push(ir[i])
-        i += 1
-    }
     Echo {
-        ir: saved,
+        ir,
         ir_frames: frames,
         scale,
         size: 0u64,
-        rev: Vec.new<u32>(),
         tw_r: Vec.new<f64>(),
         tw_i: Vec.new<f64>(),
+        tw_sr: Vec.new<f64>(),
+        tw_si: Vec.new<f64>(),
         hl_r: Vec.new<f64>(),
         hl_i: Vec.new<f64>(),
         hr_r: Vec.new<f64>(),
@@ -457,15 +503,24 @@ pub fn echo_new(ir: [f32], sample_rate: f64) -> Echo {
     }
 }
 
-/// The echo of a whole piece of stereo: blocks of input through the response
-/// in one overlap-save spectrum, written once each — the exact convolution,
-/// whatever the length of either.
+/// The echo of a whole piece of stereo, in place: `buf` holds the input on
+/// the way in and is rewritten with the echo. Hops run from the last to the
+/// first, so each hop reads its untouched input before overwriting its own
+/// output range; no separate output buffer is needed. The convolution is
+/// the exact one, whatever the length of either.
 @overflow(wrap)
-pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
-    let frames = input.len() / 2u64
-    let out = Vec.filled<f32>(2u64 * frames, 0.0f32)
-    if frames == 0u64 || e.ir_frames == 0u64 {
-        return out
+pub fn Echo.run_in_place(mut e: Echo, mut buf: [f32]) {
+    let frames = buf.len() / 2u64
+    if frames == 0u64 {
+        return
+    }
+    if e.ir_frames == 0u64 {
+        let z: u64 = 0
+        while z < 2u64 * frames {
+            buf[z] = 0.0f32
+            z += 1
+        }
+        return
     }
     let n = choose_size(frames, e.ir_frames)
     if e.size != n {
@@ -474,8 +529,9 @@ pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
     let lm1 = e.ir_frames - 1u64
     let hop = n - lm1
     let hops = (frames + hop - 1u64) / hop
-    let k: u64 = 0
-    while k < hops {
+    let k: u64 = hops
+    while k > 0u64 {
+        k = k - 1u64
         let a = k * hop
         let pre: u64 = if a < lm1 { lm1 - a } else { 0u64 }
         let src: u64 = if a < lm1 { 0u64 } else { a - lm1 }
@@ -489,14 +545,22 @@ pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
         load_chunk(
             mut e.re.view_of_mut(),
             mut e.im.view_of_mut(),
-            input,
+            buf,
             frames,
             n,
             pre,
             src,
             count,
         )
-        fft_dif(mut e.re.view_of_mut(), mut e.im.view_of_mut(), e.tw_r.view_of(), e.tw_i.view_of(), n)
+        fft_dif(
+            mut e.re.view_of_mut(),
+            mut e.im.view_of_mut(),
+            e.tw_r.view_of(),
+            e.tw_i.view_of(),
+            mut e.tw_sr.view_of_mut(),
+            mut e.tw_si.view_of_mut(),
+            n,
+        )
         spectrum_product(
             mut e.re.view_of_mut(),
             mut e.im.view_of_mut(),
@@ -504,14 +568,21 @@ pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
             e.hl_i.view_of(),
             e.hr_r.view_of(),
             e.hr_i.view_of(),
-            e.rev.view_of(),
             n,
         )
-        fft_dit(mut e.re.view_of_mut(), mut e.im.view_of_mut(), e.tw_r.view_of(), e.tw_i.view_of(), n)
+        fft_dit(
+            mut e.re.view_of_mut(),
+            mut e.im.view_of_mut(),
+            e.tw_r.view_of(),
+            e.tw_i.view_of(),
+            mut e.tw_sr.view_of_mut(),
+            mut e.tw_si.view_of_mut(),
+            n,
+        )
         let start = k * hop
         let valid = if frames - start < hop { frames - start } else { hop }
         store_chunk(
-            mut out.view_of_mut(),
+            mut buf,
             e.re.view_of(),
             e.im.view_of(),
             frames,
@@ -520,8 +591,25 @@ pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
             valid,
             n,
         )
-        k += 1
     }
+}
+
+/// The echo of a whole piece of stereo into a fresh buffer: blocks of input
+/// through the response in one overlap-save spectrum, written once each —
+/// the exact convolution, whatever the length of either.
+@overflow(wrap)
+pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
+    let frames = input.len() / 2u64
+    let out = Vec.filled<f32>(2u64 * frames, 0.0f32)
+    if frames == 0u64 || e.ir_frames == 0u64 {
+        return out
+    }
+    let i: u64 = 0
+    while i < 2u64 * frames {
+        out[i] = input[i]
+        i += 1
+    }
+    e.run_in_place(mut out.view_of_mut())
     out
 }
 
@@ -582,16 +670,15 @@ pub fn render(notes: [raga.Note], seconds: f64, fade_in: f64, fade_out: f64, sam
         mix.room[2u64 * i + 1u64] = right.to_f32()
         i += 1
     }
-    let ir = raga.dsp.echo_buffer(3.6, sr)
-    let echo = echo_new(ir, sr)
-    let wet = echo.run(mix.room)
+    let echo = echo_from_buffer(raga.dsp.echo_buffer(3.6, sr), sr)
+    echo.run_in_place(mut mix.room.view_of_mut())
 
     // Both paths through the master gain, then the limiter, which only
-    // catches the rare pile-up.
+    // catches the rare pile-up. The room buffer now holds the wet signal.
     let master = set.volume * set.volume * 1.25
     i = 0
     while i < 2u64 * frames {
-        mix.dry[i] = ((mix.dry[i].to_f64() + wet[i].to_f64()) * master).to_f32()
+        mix.dry[i] = ((mix.dry[i].to_f64() + mix.room[i].to_f64()) * master).to_f32()
         i += 1
     }
     let buf = mix.dry

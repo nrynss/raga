@@ -164,3 +164,44 @@ test "sixty seconds of a full piece renders to the right shape" {
     // The middle of the piece is well and truly sounding.
     assert peak > 0.05
 }
+
+test "the in-place echo gives the same samples as the buffer echo" {
+    // A response and input long enough that overlap-save runs several hops,
+    // so the backwards hop order of the in-place pass is exercised.
+    let ir = raga.dsp.echo_buffer(0.01, 48000.0)
+    let frames = 2000u64
+    let input = Vec.filled<f32>(2u64 * frames, 0.0f32)
+    let i: u64 = 0
+    while i < frames {
+        let t = i.to_f64()
+        input[2u64 * i] = (std.f64.sin(t * 0.13) * 0.25).to_f32()
+        input[2u64 * i + 1u64] = (std.f64.cos(t * 0.07) * 0.2).to_f32()
+        i += 1
+    }
+    let forward = echo_new(ir.view_of(), 48000.0)
+    let out = forward.run(input.view_of())
+    let echo = echo_new(ir.view_of(), 48000.0)
+    let buf = input.clone()
+    echo.run_in_place(mut buf.view_of_mut())
+    assert out.len() == buf.len()
+    let k: u64 = 0
+    while k < out.len() {
+        assert out[k] == buf[k]
+        k += 1
+    }
+}
+
+test "an owned response buffer works the same as a copied one" {
+    let ir = raga.dsp.echo_buffer(0.01, 48000.0)
+    let input = raga.dsp.air_buffer(0.02, 48000.0)
+    let a = echo_new(ir.view_of(), 48000.0)
+    let copied = a.run(input.view_of())
+    let b = echo_from_buffer(ir.clone(), 48000.0)
+    let owned = b.run(input.view_of())
+    assert copied.len() == owned.len()
+    let i: u64 = 0
+    while i < copied.len() {
+        assert copied[i] == owned[i]
+        i += 1
+    }
+}
