@@ -1,5 +1,35 @@
 namespace raga.wasm
 
+// The browser half: `@export` shims over the pure `raga` package.
+// Every piece call carries raga id, seed and the two leads, and answers
+// through a buffer the page sized with the matching `*_len` probe.
+
+priv fn write_out(src: str, mut out: [u8]) -> u32 {
+    if src.len() > out.len() {
+        return 0u32
+    }
+    let i: u64 = 0
+    while i < src.len() {
+        out[i] = src.byte(i)
+        i = i + 1
+    }
+    src.len().to_u32()
+}
+
+priv fn text(b: [u8]) -> str {
+    std.text.from_utf8_slice(b) ?? ""
+}
+
+/// The JSON description of one dealt piece, or `None` when the ids are unknown.
+priv fn deal_json_of(id: [u8], seed: u32, a: [u8], b: [u8]) -> Option<str> {
+    raga.piece_json(text(id), seed.to_u64(), text(a), text(b))
+}
+
+/// One whole piece as the renderer makes it, or `None` when the ids are unknown.
+priv fn render_of(id: [u8], seed: u32, a: [u8], b: [u8]) -> Option<Vec<f32>> {
+    raga.render_piece(text(id), seed.to_u64(), text(a), text(b), raga.SAMPLE_RATE)
+}
+
 /// A probe, so a loader can prove the module came up. Returns the FNV offset basis.
 @export("raga_probe")
 pub fn probe() -> u32 {
@@ -10,6 +40,94 @@ pub fn probe() -> u32 {
 /// wasm against the original from JavaScript.
 @export("raga_chance_hash")
 pub fn chance_hash_export(input: [u8]) -> u32 {
-    let text = std.text.from_utf8_slice(input) ?? ""
-    raga.chance_hash(text.split("|"))
+    raga.chance_hash(text(input).split("|"))
+}
+
+@export("raga_ragas_json_len")
+pub fn ragas_json_len() -> u32 {
+    raga.ragas_json().len().to_u32()
+}
+
+@export("raga_ragas_json")
+pub fn ragas_json_export(mut out: [u8]) -> u32 {
+    write_out(raga.ragas_json(), mut out)
+}
+
+@export("raga_pairs_json_len")
+pub fn pairs_json_len() -> u32 {
+    raga.pairs_json().len().to_u32()
+}
+
+@export("raga_pairs_json")
+pub fn pairs_json_export(mut out: [u8]) -> u32 {
+    write_out(raga.pairs_json(), mut out)
+}
+
+@export("raga_piece_meta_len")
+pub fn piece_meta_len(raga_id: [u8], seed: u32, a: [u8], b: [u8]) -> u32 {
+    match deal_json_of(raga_id, seed, a, b) {
+        .Some(s) => s.len().to_u32()
+        .None => 0u32
+    }
+}
+
+@export("raga_piece_meta")
+pub fn piece_meta(raga_id: [u8], seed: u32, a: [u8], b: [u8], mut out: [u8]) -> u32 {
+    match deal_json_of(raga_id, seed, a, b) {
+        .Some(s) => write_out(s, mut out)
+        .None => 0u32
+    }
+}
+
+/// How many frames `raga_piece_render` would write, so the page can size its buffer.
+@export("raga_piece_frames")
+pub fn piece_frames(raga_id: [u8], seed: u32, a: [u8], b: [u8]) -> u32 {
+    let piece = match raga.piece_for(text(raga_id), seed.to_u64(), text(a), text(b)) {
+        .Some(p) => p
+        .None => return 0u32
+    }
+    (piece.seconds * raga.SAMPLE_RATE.to_f64()).round().to_u64().to_u32()
+}
+
+/// Renders the whole piece into `out` as interleaved stereo f32 and returns
+/// the number of frames written (0 when the ids are unknown or `out` is short).
+@export("raga_piece_render")
+pub fn piece_render(id: [u8], seed: u32, a: [u8], b: [u8], mut out: [f32]) -> u32 {
+    let pcm = match render_of(id, seed, a, b) {
+        .Some(v) => v
+        .None => return 0u32
+    }
+    if out.len() < pcm.len() {
+        return 0u32
+    }
+    let i: u64 = 0
+    while i < pcm.len() {
+        out[i] = pcm[i]
+        i = i + 1
+    }
+    (pcm.len() / 2).to_u32()
+}
+
+/// Wraps already-rendered interleaved stereo f32 as a WAV file.
+/// `pcm` is counted in samples (two per frame), `out` in bytes.
+@export("raga_wav_bytes")
+pub fn wav_bytes(pcm: [f32], mut out: [u8]) -> u32 {
+    let left: Vec<f32> = []
+    let right: Vec<f32> = []
+    let i: u64 = 0
+    while i + 1 < pcm.len() {
+        left.push(pcm[i])
+        right.push(pcm[i + 1])
+        i += 2
+    }
+    let file = raga.wav_of([left, right], raga.SAMPLE_RATE)
+    if file.len() > out.len() {
+        return 0u32
+    }
+    let k: u64 = 0
+    while k < file.len() {
+        out[k] = file[k]
+        k += 1
+    }
+    file.len().to_u32()
 }

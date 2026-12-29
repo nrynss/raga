@@ -1,4 +1,122 @@
 namespace raga.server
 
-/// Placeholder until the routes land in this same file.
-pub fn main() {}
+// The native half: serves the page, the wasm and the JSON API.
+// Its routes are what `nasca discover` reads.
+
+@derive(std.Json)
+pub struct Health {
+    pub status: str,
+}
+
+@derive(std.Json)
+pub struct ApiError {
+    pub error: str,
+}
+
+@derive(http.Api)
+pub service RagaApi {
+    @http.get(path: "/", description: "The listening page")
+    fn home() -> http.Response
+
+    @http.get(path: "/page.js", description: "The page's script, which drives the wasm")
+    fn page_js() -> http.Response
+
+    @http.get(path: "/raga.wasm", description: "The ragas, the writing and the sound as WebAssembly")
+    fn wasm_module() -> http.Response
+
+    @http.get(path: "/healthz", description: "Whether the server is up")
+    fn healthz() -> http.Response
+
+    @http.get(path: "/api/ragas", description: "All 15 ragas with their arohana and avarohana")
+    fn api_ragas() -> http.Response
+
+    @http.get(path: "/api/piece", description: "One piece, dealt from ids and a seed: its name, lines and length")
+    @http.query_params(raga_id: "raga", seed, a, b)
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.Response
+
+    @http.get(path: "/api/wav", description: "One piece, rendered to a 16-bit stereo WAV file")
+    @http.query_params(raga_id: "raga", seed, a, b)
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.Response
+}
+
+/// The static files, read once at startup.
+priv struct Page {
+    html: Vec<u8>,
+    js: Vec<u8>,
+    wasm: Vec<u8>,
+}
+
+priv fn json_body(status: u16, body: str) -> http.Response {
+    http.Response.text(status, body.clone()).with_content_type("application/json")
+}
+
+priv fn api_error(status: u16, message: str) -> http.Response {
+    json_body(status, std.json.encode(ApiError { error: message.clone() }))
+}
+
+/// Splits interleaved stereo f32 into the two channels `wav_of` takes.
+priv fn channels_of(pcm: [f32]) -> Vec<Vec<f32>> {
+    let left: Vec<f32> = []
+    let right: Vec<f32> = []
+    let i: u64 = 0
+    while i + 1 < pcm.len() {
+        left.push(pcm[i])
+        right.push(pcm[i + 1])
+        i += 2
+    }
+    [left, right]
+}
+
+pub layer RagaApiLive(page: Page): RagaApi {
+    fn home() -> http.Response {
+        http.Response.bytes(200u16, page.html.clone()).with_content_type("text/html; charset=utf-8")
+    }
+
+    fn page_js() -> http.Response {
+        http.Response.bytes(200u16, page.js.clone()).with_content_type("text/javascript; charset=utf-8")
+    }
+
+    fn wasm_module() -> http.Response {
+        http.Response.bytes(200u16, page.wasm.clone()).with_content_type("application/wasm")
+    }
+
+    fn healthz() -> http.Response {
+        http.Response.json(200u16, Health { status: "ok" })
+    }
+
+    fn api_ragas() -> http.Response {
+        json_body(200u16, raga.ragas_json())
+    }
+
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.Response {
+        match raga.piece_json(raga_id, seed, a, b) {
+            .Some(body) => json_body(200u16, body)
+            .None => api_error(404u16, "no such raga or lead pair")
+        }
+    }
+
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.Response {
+        let pcm = match raga.render_piece(raga_id, seed, a, b, raga.SAMPLE_RATE) {
+            .Some(v) => v
+            .None => return api_error(404u16, "no such raga or lead pair")
+        }
+        let file = raga.wav_of(channels_of(pcm.view_of()), raga.SAMPLE_RATE)
+        http.Response.bytes(200u16, file).with_content_type("audio/wav")
+    }
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed, std.Overflow, http.RouteConflict } {
+    let limit = 64u64 * 1024u64 * 1024u64
+    let page = Page {
+        html: std.sys.Fs.read_regular_bounded("web/index.html", limit)?.into_vec(),
+        js: std.sys.Fs.read_regular_bounded("web/page.js", limit)?.into_vec(),
+        wasm: std.sys.Fs.read_regular_bounded("web/raga.wasm", limit)?.into_vec(),
+    }
+    let raw = std.sys.Env.var_non_empty("PORT") ?? "8080"
+    let port = (std.num.parse_u64(raw) ?? 8080u64).to_u16()
+    provide { std.sys.Host } {
+        provide { RagaApiLive(page), RagaApi.Http.App } {
+            http.serve(port)?
+        }
+    }
+}

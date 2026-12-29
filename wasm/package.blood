@@ -9,8 +9,7 @@ Package {
     ]
     ffi: Ffi {
         symbols: [
-            "raga_probe",
-            "raga_chance_hash",
+            "raga_*",
         ]
     }
 }
