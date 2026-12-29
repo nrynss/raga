@@ -73,7 +73,13 @@ blood build server -o bin/raga-server
 docker build --platform linux/amd64 -t raga:<tag> .
 ```
 
-On the host, copy the build context to `/srv/raga`, build the image there, and run `IMAGE=raga:<tag> /srv/raga/deploy/docker-run.sh`. The script caps memory at 256 MiB, runs as uid 65532 with a read-only root and no capabilities, and joins the `proxy` network behind Traefik. The server listens on all interfaces inside the container.
+On the host, copy the build context to `/srv/raga`, build the image there, and run `IMAGE=raga:<tag> /srv/raga/deploy/docker-run.sh`. The script caps memory at 256 MiB, runs as uid 65532 with a read-only root and no capabilities, and joins the `proxy` network behind Traefik. The server listens on all interfaces inside the container. After replacing the container, purge Cloudflare's cache for the host so the new page and script are served at once:
+
+```bash
+cf cache purge -z nryn.dev --body '{"hosts":["raga.nryn.dev"]}' -f
+```
+
+The script URL carries a version query (`page.js?v=...`); bump it when `web/page.js` changes to bypass stale browser caches too.
 
 `evidence.json` and `openapi.yaml` are the nasca contract of the server. Regenerate them after changing a route:
 
