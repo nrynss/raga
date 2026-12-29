@@ -47,6 +47,11 @@ pub service RagaApi {
     fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.With<raga.PieceView>
         fails { NotFound }
 
+    @http.get(path: "/api/notes", description: "One piece's whole note score, in time order")
+    @http.query_params(raga_id: "raga", seed, a, b)
+    fn api_notes(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<raga.NoteView>>
+        fails { NotFound }
+
     @http.get(path: "/api/wav", description: "One piece, rendered to a 16-bit stereo WAV file")
     @http.query_params(raga_id: "raga", seed, a, b)
     fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>>
@@ -105,6 +110,15 @@ pub layer RagaApiLive(page: Page): RagaApi {
             .None => fail NotFound.Piece
         }
         http.With.ok(raga.piece_view(piece))
+    }
+
+    fn api_notes(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<raga.NoteView>>
+        fails { NotFound } {
+        let notes = match raga.notes_for(raga_id, seed, a, b) {
+            .Some(v) => v
+            .None => fail NotFound.Piece
+        }
+        http.With.ok(notes)
     }
 
     fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>>

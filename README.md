@@ -1,12 +1,13 @@
 # Raga
 
-Carnatic ragas made in the browser. Everything is written in [Blood](https://bloodlang.dev): the ragas, the
-notation, the writing of pieces, the synthesis, and the server that hands them out. There are no samples, no AI
-models and no music libraries.
+Carnatic ragas made in the browser. Everything is written in [Blood](https://github.com/anomalyco/blood): the
+ragas, the notation, the writing of pieces, the synthesis, and the server that hands them out. There are no
+samples, no AI models and no music libraries.
 
 The notes and the sound run as WebAssembly in the page. The same `raga` package is linked into a native server
-that serves the page and answers a JSON API, whose contract is `openapi.yaml`, written by
-[nasca](https://vimanam.dev/nasca) from the server's routes.
+that serves the page and answers a JSON API, whose contract is `openapi.yaml`, written and checked by
+[nasca](https://github.com/noemaforge/nasca) ([docs](https://vimanam.dev/nasca/)) from the server's routes.
+The full note score of every piece is also available as JSON, from the wasm and at `/api/notes`.
 
 It was made for [Kindread](https://kindread.nryn.dev), where it was the music of the home page and of video
 clips. The TypeScript original came from the repository `ai-ville`, commit `94bbf3e`, folder
@@ -34,10 +35,33 @@ blood build server -o bin/raga-server
 PORT=8080 ./bin/raga-server
 ```
 
-Open `http://localhost:8080/`. On the page, choose a raga or shuffle all 15, choose the two lead instruments,
-and press Play. It shows the raga's scale going up and coming down. **Download WAV** saves the piece whose name
-is shown. The file's name holds the raga, the instruments and the seed, which is all it takes to make the same
-piece again. The page renders a whole piece in the wasm before it starts playing, so there is a short wait.
+Open `http://localhost:8080/`. The page is **The Valve Set**, a listening room drawn as a 1960s home receiver:
+the lit dial glass holds the raga's name, its arohana and avarohana drawn as a two-lane swara ladder, and a
+fifteen-station tuning band. Turn the dial (click a name, drag or scroll it, or use the arrow keys) to choose a
+raga, or leave **Auto tune** on to let it wander; the six keys under the glass pick who leads, or leave **Auto
+leads** on to shuffle them. The large knob plays and pauses (resuming from the paused spot); **Stop** stops and
+returns to the start; **Next** moves to the next piece. Beside them are the Tala magic eye (it pulses with the
+sixteen eighths of Adi tala while a piece plays), volume, and a seek line. As a piece plays, the swara ladder
+lights the note being heard: a rising note lights on the arohana line and a falling note on the avarohana line,
+driven by the same note score the renderer plays (and served at `/api/notes`).
+
+Pieces are rendered in a Web Worker: the current piece is tuned in while the page is read, and the next piece is
+pre-rendered during playback so the end of one piece hands over to the next without a gap. Changing raga or
+leads preempts whatever the worker is doing and is debounced, so rapid changes only render the last choice.
+While playing, a change fades the old piece out, plays a soft generated tuning static, and vibrates the
+needle in the middle of the quarter-circle tuning meter under the raga's name until the new piece is ready and
+fades in. The meter's labels — Off air, Tuning, On air — keep one neutral style; a red jewel lamp at the Off air
+end and a green jewel lamp at the On air end show the state. When a piece is ready or paused the needle rests at
+the Off air end with the red lamp lit; when a piece is on air it rests at the On air end with the green lamp lit;
+while tuning the needle vibrates in the middle and the two lamps flicker between each other. There is no
+separate status lamp or "on air" label. **Copy link** keeps the piece in the address bar
+(`?raga=&seed=&a=&b=`), and opening the link returns to exactly that piece.
+**Save WAV** writes the 16-bit stereo 48 kHz file of the current piece; its name holds the raga, the players and
+the seed, which is all it takes to make it again. Two full-width dropdowns under the receiver hold the manual:
+**Player help** (how to listen, keep and share, and the keys) and **About Raga** (the music, the engine, the
+contract, the source and its Apache-2.0 licence). The page needs no framework and no build step: one HTML file
+with inline CSS, base64 fonts and inline SVG (the swara ladder, the magic eye, the quarter-circle tuning meter, the cane-weave grille) and a
+small ES module, both served by the Blood server.
 
 `evidence.json` and `openapi.yaml` are the nasca contract of the server. Regenerate them after changing a route:
 
@@ -58,6 +82,7 @@ nasca assemble
 | `GET /api/ragas` | All 15 ragas with their arohana and avarohana in notation |
 | `GET /api/pairs` | The lead instruments, in either order they can play |
 | `GET /api/piece?raga=&seed=&a=&b=` | One piece: its raga, leads, notation, length and fades |
+| `GET /api/notes?raga=&seed=&a=&b=` | The same piece's whole note score, in time order |
 | `GET /api/wav?raga=&seed=&a=&b=` | The same piece rendered to a 16-bit stereo 48 kHz WAV |
 
 `a` and `b` are lead ids (`flute`, `bowl`, `guitar`), and `seed` is an integer. An unknown raga or pair gives
@@ -76,7 +101,7 @@ nasca assemble
 | `lib/notes.blood` | The `Note`, `Layer` and `Sound` types shared by the writing and the playing half |
 | `lib/chance.blood` | A number from 0 to 1 that depends only on what it is given |
 | `lib/wav.blood` | Writes a WAV file |
-| `lib/api.blood` | Deals a piece from ids and a seed, and describes it (`PieceView`, `RagaView`, `PairView`) |
+| `lib/api.blood` | Deals a piece from ids and a seed, and describes it and its notes (`PieceView`, `NoteView`, `RagaView`, `PairView`) |
 | `lib/dsp.blood` | Oscillators, filters, noise, envelopes, panning, the limiter and the waveshapers |
 | `lib/strings.blood` | The guitar's plucked string |
 | `lib/synth.blood` | The eight voices and the mix: pad, tanpura, flute, guitar, bowl, thom, nam, tap |
@@ -84,8 +109,10 @@ nasca assemble
 | `lib/testdata/fingerprints.json` | Prints made with Kindread's own code, held as a test |
 | `wasm/` | The `@export` shims the page calls; built to `web/raga.wasm` |
 | `server/` | The HTTP API, `@derive(http.Api)` over `pkg/http`; nasca reads its routes |
-| `web/index.html`, `web/page.js` | The listening page: loads the wasm, plays what it renders, offers the WAV |
-| `scripts/verify-wasm.mjs` | Checks the built wasm from Node: lists, a whole piece, its WAV |
+| `web/index.html` | **The Valve Set**: the receiver's markup, inline CSS, inline SVG instrument graphics, base64 fonts (Rozha One, Yantramanav, OFL) and inline worker script |
+| `web/page.js` | The receiver's logic: wasm loading, worker render queue and gapless pre-render, tuning dial, transport, seek, tala eye, URL and WAV |
+| `PRODUCT.md`, `DESIGN.md` | The product truth and the visual system of The Valve Set |
+| `scripts/verify-wasm.mjs` | Checks the built wasm from Node: lists, a whole piece, its notes, its WAV |
 | `openapi.yaml`, `evidence.json` | The API contract and its source evidence, written by nasca |
 
 The wasm is stateless: every call carries the raga id, seed and two lead ids, and answers through a buffer the
@@ -172,16 +199,22 @@ flute and the guitar play from the C above it, and the bowls from one octave hig
   raga's own characteristic phrases.
 - Each raga has one set of notes, resting notes and swings. A swing has the same speed in every raga.
 - The page deals the pieces; the server only answers one piece or its WAV at a time.
-- Rendering a piece of a minute takes several seconds, and the page waits for the whole piece before playing
-  it. One minute of WAV is about 11.5 MB.
+- A piece is rendered whole before it plays: the first takes a second or two in the worker (the page says
+  "Tuning in…" and stays usable), and later pieces are pre-rendered while the current one plays. One minute of
+  WAV is about 11.5 MB; the desktop app's in-app browser caps downloads at 5 MB, so its capture of a WAV fails
+  there, while a normal browser saves the file or `/api/wav` serves it directly.
 - The oscillators are band-limited saw and triangle waves and the filters are recomputed by hand, not the
-  browser's PeriodicWave tables and k-rate AudioParams; the echo is a partitioned FFT convolution of an impulse
-  response generated the same way, and the limiter is a feed-forward approximation of `DynamicsCompressorNode`.
-  The notes and their timing are identical to the TypeScript's; the samples are close, not bit-identical.
+  browser's PeriodicWave tables and k-rate AudioParams; the echo is an overlap-save FFT convolution of an
+  impulse response generated the same way, and the limiter is a feed-forward approximation of
+  `DynamicsCompressorNode`. The notes and their timing are identical to the TypeScript's; the samples are close,
+  not bit-identical.
 - The four static and WAV responses declare their media type but no JSON schema, so `nasca check` reports
   `missing-response-schema` for them.
 
 ## Licence
 
-No licence has been chosen for this folder yet. Kindread's own documents say that its source code has none
-either.
+Raga is released under the [Apache License 2.0](LICENSE) — see `LICENSE`. The repository is public at
+[github.com/nrynss/raga](https://github.com/nrynss/raga).
+
+Kindread's own documents say that its source code has none; the notes and their prints come from there and are
+kept here under this repository's licence.

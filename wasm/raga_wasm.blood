@@ -79,6 +79,25 @@ pub fn piece_meta(raga_id: [u8], seed: u32, a: [u8], b: [u8], mut out: [u8]) -> 
     }
 }
 
+/// The size of one piece's note-score JSON, or 0 when the ids are unknown.
+@export("raga_piece_notes_len")
+pub fn piece_notes_len(raga_id: [u8], seed: u32, a: [u8], b: [u8]) -> u32 {
+    match raga.notes_json(text(raga_id), seed.to_u64(), text(a), text(b)) {
+        .Some(s) => s.len().to_u32()
+        .None => 0u32
+    }
+}
+
+/// One piece's whole note score as JSON, into a buffer the page sized with
+/// `raga_piece_notes_len`. Returns 0 when the ids are unknown or `out` is short.
+@export("raga_piece_notes")
+pub fn piece_notes(raga_id: [u8], seed: u32, a: [u8], b: [u8], mut out: [u8]) -> u32 {
+    match raga.notes_json(text(raga_id), seed.to_u64(), text(a), text(b)) {
+        .Some(s) => write_out(s, mut out)
+        .None => 0u32
+    }
+}
+
 /// How many frames `raga_piece_render` would write, so the page can size its buffer.
 @export("raga_piece_frames")
 pub fn piece_frames(raga_id: [u8], seed: u32, a: [u8], b: [u8]) -> u32 {

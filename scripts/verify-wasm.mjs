@@ -105,6 +105,24 @@ assert.deepEqual(meta.leads, ["flute", "guitar"]);
 assert.equal(meta.up, "S R₂ G₃ P D₂ Ṡ");
 assert.ok(meta.seconds > 40 && meta.seconds < 110, `seconds ${meta.seconds}`);
 
+const score = JSON.parse(callPieceFn(spec, e.raga_piece_notes_len, e.raga_piece_notes));
+assert.ok(score.length > 20, `score notes ${score.length}`);
+const firstMelody = score.find((n) => n.layer === "moments");
+assert.equal(firstMelody.sound, "flute");
+assert.equal(firstMelody.at, 8);
+assert.equal(firstMelody.midi, 60);
+assert.ok(score.some((n) => n.layer === "beats"));
+assert.ok(score.some((n) => n.layer === "background"));
+for (let i = 1; i < score.length; i++) {
+  assert.ok(score[i].at >= score[i - 1].at, `notes out of order at ${i}`);
+}
+const bad = pieceCall({ raga: "mohanam", seed: 7, a: "flute", b: "flute" });
+try {
+  assert.equal(e.raga_piece_notes_len(...bad.args) >>> 0, 0);
+} finally {
+  bad.free();
+}
+
 const c = pieceCall(spec);
 let frames;
 let pcmPtr;
@@ -157,4 +175,4 @@ assert.equal(view.getUint16(22, true), 2);
 assert.equal(view.getUint16(34, true), 16);
 assert.equal(view.getUint32(40, true), frames * 4);
 
-console.log(`ok: ${wasmPath} (probe, 3 hashes, 15 ragas, 6 pair orders, piece meta/render/wav)`);
+console.log(`ok: ${wasmPath} (probe, 3 hashes, 15 ragas, 6 pair orders, piece meta/notes/render/wav)`);

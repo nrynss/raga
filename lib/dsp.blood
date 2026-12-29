@@ -43,10 +43,35 @@ pub struct Autom {
     pub events: Vec<Event>,
     /// The value before the first event.
     pub start: f64,
+    // Where the last lookup stopped, so a voice asking at increasing times
+    // only moves forward through the event list instead of starting over.
+    // The cached state is the step in effect at `cache_time`, valid for any
+    // query at or after it, so lookups inside one span write nothing.
+    cache_idx: u64,
+    cache_v: f64,
+    cache_time: f64,
+    cache_step: Curve,
+    cache_goal: f64,
+    cache_tau: f64,
+    // The log of the next exponential span's end/start ratio, worked out once
+    // per span so each sample needs only one exp instead of a pow.
+    cache_exp_ok: bool,
+    cache_exp_k: f64,
 }
 
 pub fn autom(start: f64) -> Autom {
-    Autom { events: Vec.new<Event>(), start }
+    Autom {
+        events: Vec.new<Event>(),
+        start,
+        cache_idx: 0u64,
+        cache_v: start,
+        cache_time: 0.0,
+        cache_step: Curve.Hold,
+        cache_goal: start,
+        cache_tau: 1.0,
+        cache_exp_ok: false,
+        cache_exp_k: 0.0,
+    }
 }
 
 /// `setValueAtTime`: holds until the next event.
@@ -72,16 +97,57 @@ pub fn Autom.target(mut a: Autom, time: f64, value: f64, tau: f64) {
 /// The value at `t`, following the Web Audio rules: a ramp spans the time of
 /// the event before it, a target runs until the next event starts, and a
 /// finished ramp holds its value.
-pub fn Autom.at(a: Autom, t: f64) -> f64 {
+pub fn Autom.at(mut a: Autom, t: f64) -> f64 {
     // `v` is the value at `time`, under the step that began there.
-    let v = a.start
+    let v = 0.0
     let time = 0.0
     let step = Curve.Hold
     let goal = a.start
     let tau = 1.0
-    for e in a.events {
+    let idx: u64 = 0
+    let dirty = false
+    if t >= a.cache_time {
+        v = a.cache_v
+        time = a.cache_time
+        step = a.cache_step
+        goal = a.cache_goal
+        tau = a.cache_tau
+        idx = a.cache_idx
+    } else {
+        v = a.start
+        time = 0.0
+        step = Curve.Hold
+        goal = a.start
+        tau = 1.0
+        idx = 0u64
+        dirty = true
+        a.cache_exp_ok = false
+    }
+    let count = a.events.len()
+    while idx < count {
+        let e = a.events[idx]
         if t < e.time {
             // `t` sits inside this event's span: a ramp, or the step running on.
+            if dirty {
+                a.cache_idx = idx
+                a.cache_v = v
+                a.cache_time = time
+                a.cache_step = step
+                a.cache_goal = goal
+                a.cache_tau = tau
+                a.cache_exp_ok = false
+            }
+            if e.curve is .Exponential && v > 0.0 && e.value > 0.0 {
+                if !a.cache_exp_ok {
+                    a.cache_exp_k = std.f64.ln(e.value / v)
+                    a.cache_exp_ok = true
+                }
+                let span = e.time - time
+                if span <= 0.0 {
+                    return e.value
+                }
+                return v * std.f64.exp(a.cache_exp_k * ((t - time) / span))
+            }
             return during(v, time, step, goal, tau, e, t)
         }
         // The span up to the event's own time, under the step before it.
@@ -106,6 +172,18 @@ pub fn Autom.at(a: Autom, t: f64) -> f64 {
         }
         step = e.curve
         time = e.time
+        idx += 1u64
+        dirty = true
+        a.cache_exp_ok = false
+    }
+    if dirty {
+        a.cache_idx = idx
+        a.cache_v = v
+        a.cache_time = time
+        a.cache_step = step
+        a.cache_goal = goal
+        a.cache_tau = tau
+        a.cache_exp_ok = false
     }
     after(v, step, goal, tau, time, t)
 }
@@ -268,6 +346,14 @@ priv fn norm(b0: f64, b1: f64, b2: f64, a0: f64, a1: f64, a2: f64) -> Coeff {
 pub struct Osc {
     phase: f64,
     tri: f64,
+    // A steady-frequency sine is advanced by rotating its sin/cos pair: set
+    // up once the same step arrives twice in a row, abandoned if it changes.
+    spinning: bool,
+    rot_step: f64,
+    rot_cos: f64,
+    rot_sin: f64,
+    sin_v: f64,
+    cos_v: f64,
 }
 
 /// A leak of one part per million an integration step, so the triangle can
@@ -275,13 +361,48 @@ pub struct Osc {
 priv const TRI_LEAK: f64 = 0.999999
 
 pub fn osc() -> Osc {
-    Osc { phase: 0.0, tri: 0.0 }
+    Osc {
+        phase: 0.0,
+        tri: 0.0,
+        spinning: false,
+        rot_step: -1.0,
+        rot_cos: 1.0,
+        rot_sin: 0.0,
+        sin_v: 0.0,
+        cos_v: 1.0,
+    }
 }
 
 /// The next sine sample at `hertz`, advancing one sample.
 pub fn Osc.sine(mut o: Osc, hertz: f64, sample_rate: f64) -> f64 {
-    let out = std.f64.sin(TAU * o.phase)
-    o.phase = std.f64.fract(o.phase + hertz / sample_rate)
+    let step = hertz / sample_rate
+    let out = 0.0
+    if o.spinning && step == o.rot_step {
+        let s = o.sin_v
+        let c = o.cos_v
+        let s2 = s * o.rot_cos + c * o.rot_sin
+        let c2 = c * o.rot_cos - s * o.rot_sin
+        o.sin_v = s2
+        o.cos_v = c2
+        out = std.f64.min(1.0, std.f64.max(-1.0, s2))
+    } else {
+        let angle = TAU * o.phase
+        if step == o.rot_step {
+            let (sn, cs) = std.f64.sin_cos(angle)
+            let (sd, cd) = std.f64.sin_cos(TAU * step)
+            o.spinning = true
+            o.rot_cos = cd
+            o.rot_sin = sd
+            o.sin_v = sn
+            o.cos_v = cs
+            out = std.f64.min(1.0, std.f64.max(-1.0, sn))
+        } else {
+            o.spinning = false
+            o.rot_step = step
+            out = std.f64.sin(angle)
+        }
+    }
+    o.phase = std.f64.fract(o.phase + step)
     out
 }
 
@@ -513,6 +634,10 @@ priv fn compress(x: f64) -> f64 {
     std.f64.pow(10.0, y / 20.0)
 }
 
+/// The compression curve below its knee: `compress(x) / x` is exactly 1 for
+/// a peak under -11 dB, and the common quiet sample skips the dB round trip.
+priv const KNEE_LOW: f64 = 0.28183829312644537
+
 /// Applies the limiter in place to interleaved stereo, sample by sample: the
 /// Web Audio envelope-follower algorithm (spec §1.19.4), feed-forward and
 /// without makeup gain. Detection is the loudest of the two channels, as the
@@ -544,8 +669,13 @@ pub fn limit(mut buf: Vec<f32>, sample_rate: f64) {
         let right = buf[2u64 * i + 1u64].to_f64()
         let peak = std.f64.max(std.f64.abs(left), std.f64.abs(right))
         // Below 0.0001 the browser counts the attenuation as 1, which keeps
-        // quiet samples from dividing by almost nothing.
-        let attenuation = if peak <= 0.0001 { 1.0 } else { compress(peak) / peak }
+        // quiet samples from dividing by almost nothing; so is a peak below
+        // the compressor's knee, where the curve is the identity.
+        let attenuation = if peak <= 0.0001 || peak < KNEE_LOW {
+            1.0
+        } else {
+            compress(peak) / peak
+        }
         detector = std.f64.min(1.0, detector + (attenuation - detector) * k_detector)
         if attenuation > gain {
             gain = std.f64.min(1.0, gain * release_rate)

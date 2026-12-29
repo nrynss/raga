@@ -7,3 +7,7 @@ scratch/
 *.wasm
 *.wav
 .DS_Store
+
+# Impeccable: keep the design sidecar, ignore scratch
+.impeccable/*
+!.impeccable/design.json

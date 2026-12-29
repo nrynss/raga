@@ -1,0 +1,71 @@
+namespace raga
+
+// The score views the API and the page read: every note of a dealt piece,
+// its layer and instrument named, in the order the piece plays it.
+
+test "a piece's note score covers all three layers and encodes to JSON" {
+    let notes = match notes_for("mohanam", 7u64, "flute", "guitar") {
+        .Some(v) => v
+        .None => Vec.new<NoteView>()
+    }
+    assert !notes.is_empty()
+    let moments = false
+    let beats = false
+    let background = false
+    let i: u64 = 1
+    while i < notes.len() {
+        assert notes[i].at >= notes[i - 1].at
+        i += 1
+    }
+    for n in notes {
+        if n.layer == "moments" {
+            moments = true
+            assert n.sound == "flute" || n.sound == "guitar"
+        }
+        if n.layer == "beats" {
+            beats = true
+        }
+        if n.layer == "background" {
+            background = true
+        }
+        assert n.length > 0.0
+        assert n.gain >= 0.0 && n.gain <= 1.0
+    }
+    assert moments && beats && background
+    // The same piece has the same score, and unknown ids have none.
+    assert notes_for("mohanam", 7u64, "flute", "guitar").is_some()
+    assert notes_for("no-such-raga", 7u64, "flute", "guitar").is_none()
+    assert notes_for("mohanam", 7u64, "flute", "flute").is_none()
+    assert notes_json("no-such-raga", 7u64, "flute", "guitar").is_none()
+}
+
+test "the JSON note score round-trips with its pitches and timing" {
+    provide { std.sys.Host } {
+        let text = match notes_json("mohanam", 7u64, "flute", "guitar") {
+            .Some(s) => s
+            .None => ""
+        }
+        assert !text.is_empty()
+        let decoded = std.json.decode<Vec<NoteView>>(text)?
+        let notes = notes_for("mohanam", 7u64, "flute", "guitar")
+        let direct = match notes {
+            .Some(v) => v
+            .None => Vec.new<NoteView>()
+        }
+        assert decoded.len() == direct.len()
+        assert decoded[0].layer == direct[0].layer
+        assert decoded[0].sound == direct[0].sound
+        assert decoded[0].midi == direct[0].midi
+        assert decoded[0].at == direct[0].at
+        assert decoded[0].length == direct[0].length
+        // The opening melody note is the first lead's Sa, at the eighth the scale starts.
+        let first: u64 = 0
+        while first < decoded.len() && decoded[first].layer != "moments" {
+            first += 1
+        }
+        assert first < decoded.len()
+        assert decoded[first].sound == "flute"
+        assert decoded[first].at == 8.0
+        assert decoded[first].midi == 60.0
+    }
+}

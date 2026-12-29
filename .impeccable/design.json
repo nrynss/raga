@@ -1,0 +1,523 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T12:46:51Z",
+  "title": "Design System: Raga — The Valve Set",
+  "extensions": {
+    "colorMeta": {
+      "signal-amber": {
+        "role": "primary",
+        "displayName": "Signal Amber",
+        "canonical": "#f0a94a",
+        "tonalRamp": [
+          "oklch(15% 0.137 71.1)",
+          "oklch(26% 0.137 71.1)",
+          "oklch(38% 0.137 71.1)",
+          "oklch(49% 0.137 71.1)",
+          "oklch(61% 0.137 71.1)",
+          "oklch(72% 0.137 71.1)",
+          "oklch(84% 0.137 71.1)",
+          "oklch(95% 0.137 71.1)"
+        ]
+      },
+      "signal-red": {
+        "role": "primary",
+        "displayName": "Signal Red",
+        "canonical": "#c13a22",
+        "tonalRamp": [
+          "oklch(15% 0.176 32.4)",
+          "oklch(26% 0.176 32.4)",
+          "oklch(38% 0.176 32.4)",
+          "oklch(49% 0.176 32.4)",
+          "oklch(61% 0.176 32.4)",
+          "oklch(72% 0.176 32.4)",
+          "oklch(84% 0.176 32.4)",
+          "oklch(95% 0.176 32.4)"
+        ]
+      },
+      "error-red": {
+        "role": "primary",
+        "displayName": "Deep Error Red",
+        "canonical": "#8f2a17",
+        "tonalRamp": [
+          "oklch(15% 0.139 32.8)",
+          "oklch(26% 0.139 32.8)",
+          "oklch(38% 0.139 32.8)",
+          "oklch(49% 0.139 32.8)",
+          "oklch(61% 0.139 32.8)",
+          "oklch(72% 0.139 32.8)",
+          "oklch(84% 0.139 32.8)",
+          "oklch(95% 0.139 32.8)"
+        ]
+      },
+      "focus-amber": {
+        "role": "primary",
+        "displayName": "Lamp Focus Amber",
+        "canonical": "#ffe0a8",
+        "tonalRamp": [
+          "oklch(15% 0.079 82.1)",
+          "oklch(26% 0.079 82.1)",
+          "oklch(38% 0.079 82.1)",
+          "oklch(49% 0.079 82.1)",
+          "oklch(61% 0.079 82.1)",
+          "oklch(72% 0.079 82.1)",
+          "oklch(84% 0.079 82.1)",
+          "oklch(95% 0.079 82.1)"
+        ]
+      },
+      "focus-oxblood": {
+        "role": "primary",
+        "displayName": "Oxblood Focus",
+        "canonical": "#7c2b17",
+        "tonalRamp": [
+          "oklch(15% 0.117 35.0)",
+          "oklch(26% 0.117 35.0)",
+          "oklch(38% 0.117 35.0)",
+          "oklch(49% 0.117 35.0)",
+          "oklch(61% 0.117 35.0)",
+          "oklch(72% 0.117 35.0)",
+          "oklch(84% 0.117 35.0)",
+          "oklch(95% 0.117 35.0)"
+        ]
+      },
+      "emerald-eye": {
+        "role": "secondary",
+        "displayName": "Emerald Eye",
+        "canonical": "#2fae6d",
+        "tonalRamp": [
+          "oklch(15% 0.146 155.9)",
+          "oklch(26% 0.146 155.9)",
+          "oklch(38% 0.146 155.9)",
+          "oklch(49% 0.146 155.9)",
+          "oklch(61% 0.146 155.9)",
+          "oklch(72% 0.146 155.9)",
+          "oklch(84% 0.146 155.9)",
+          "oklch(95% 0.146 155.9)"
+        ]
+      },
+      "brass-leaf": {
+        "role": "secondary",
+        "displayName": "Brass Leaf",
+        "canonical": "#d9b377",
+        "tonalRamp": [
+          "oklch(15% 0.089 78.3)",
+          "oklch(26% 0.089 78.3)",
+          "oklch(38% 0.089 78.3)",
+          "oklch(49% 0.089 78.3)",
+          "oklch(61% 0.089 78.3)",
+          "oklch(72% 0.089 78.3)",
+          "oklch(84% 0.089 78.3)",
+          "oklch(95% 0.089 78.3)"
+        ]
+      },
+      "room-umber": {
+        "role": "neutral",
+        "displayName": "Room Umber",
+        "canonical": "#120b08",
+        "tonalRamp": [
+          "oklch(15% 0.014 45.2)",
+          "oklch(26% 0.014 45.2)",
+          "oklch(38% 0.014 45.2)",
+          "oklch(49% 0.014 45.2)",
+          "oklch(61% 0.014 45.2)",
+          "oklch(72% 0.014 45.2)",
+          "oklch(84% 0.014 45.2)",
+          "oklch(95% 0.014 45.2)"
+        ]
+      },
+      "oxblood-cabinet": {
+        "role": "neutral",
+        "displayName": "Oxblood Cabinet",
+        "canonical": "#381813",
+        "tonalRamp": [
+          "oklch(15% 0.052 30.3)",
+          "oklch(26% 0.052 30.3)",
+          "oklch(38% 0.052 30.3)",
+          "oklch(49% 0.052 30.3)",
+          "oklch(61% 0.052 30.3)",
+          "oklch(72% 0.052 30.3)",
+          "oklch(84% 0.052 30.3)",
+          "oklch(95% 0.052 30.3)"
+        ]
+      },
+      "dial-cream": {
+        "role": "neutral",
+        "displayName": "Dial Cream",
+        "canonical": "#f1e2c2",
+        "tonalRamp": [
+          "oklch(15% 0.045 85.9)",
+          "oklch(26% 0.045 85.9)",
+          "oklch(38% 0.045 85.9)",
+          "oklch(49% 0.045 85.9)",
+          "oklch(61% 0.045 85.9)",
+          "oklch(72% 0.045 85.9)",
+          "oklch(84% 0.045 85.9)",
+          "oklch(95% 0.045 85.9)"
+        ]
+      },
+      "manual-paper": {
+        "role": "neutral",
+        "displayName": "Manual Paper",
+        "canonical": "#f4e8cd",
+        "tonalRamp": [
+          "oklch(15% 0.038 86.9)",
+          "oklch(26% 0.038 86.9)",
+          "oklch(38% 0.038 86.9)",
+          "oklch(49% 0.038 86.9)",
+          "oklch(61% 0.038 86.9)",
+          "oklch(72% 0.038 86.9)",
+          "oklch(84% 0.038 86.9)",
+          "oklch(95% 0.038 86.9)"
+        ]
+      },
+      "sepia-ink": {
+        "role": "neutral",
+        "displayName": "Sepia Ink",
+        "canonical": "#2a170d",
+        "tonalRamp": [
+          "oklch(15% 0.036 48.1)",
+          "oklch(26% 0.036 48.1)",
+          "oklch(38% 0.036 48.1)",
+          "oklch(49% 0.036 48.1)",
+          "oklch(61% 0.036 48.1)",
+          "oklch(72% 0.036 48.1)",
+          "oklch(84% 0.036 48.1)",
+          "oklch(95% 0.036 48.1)"
+        ]
+      },
+      "sepia-ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Sepia Ink",
+        "canonical": "#5c3f27",
+        "tonalRamp": [
+          "oklch(15% 0.055 59.9)",
+          "oklch(26% 0.055 59.9)",
+          "oklch(38% 0.055 59.9)",
+          "oklch(49% 0.055 59.9)",
+          "oklch(61% 0.055 59.9)",
+          "oklch(72% 0.055 59.9)",
+          "oklch(84% 0.055 59.9)",
+          "oklch(95% 0.055 59.9)"
+        ]
+      },
+      "sepia-ink-faint": {
+        "role": "neutral",
+        "displayName": "Faint Sepia Ink",
+        "canonical": "#7b5b3d",
+        "tonalRamp": [
+          "oklch(15% 0.061 63.8)",
+          "oklch(26% 0.061 63.8)",
+          "oklch(38% 0.061 63.8)",
+          "oklch(49% 0.061 63.8)",
+          "oklch(61% 0.061 63.8)",
+          "oklch(72% 0.061 63.8)",
+          "oklch(84% 0.061 63.8)",
+          "oklch(95% 0.061 63.8)"
+        ]
+      },
+      "cream-print": {
+        "role": "neutral",
+        "displayName": "Warm Cream Print",
+        "canonical": "#f1e3c4",
+        "tonalRamp": [
+          "oklch(15% 0.044 86.6)",
+          "oklch(26% 0.044 86.6)",
+          "oklch(38% 0.044 86.6)",
+          "oklch(49% 0.044 86.6)",
+          "oklch(61% 0.044 86.6)",
+          "oklch(72% 0.044 86.6)",
+          "oklch(84% 0.044 86.6)",
+          "oklch(95% 0.044 86.6)"
+        ]
+      },
+      "cream-dim": {
+        "role": "neutral",
+        "displayName": "Dim Cream Print",
+        "canonical": "#cbb594",
+        "tonalRamp": [
+          "oklch(15% 0.051 77.9)",
+          "oklch(26% 0.051 77.9)",
+          "oklch(38% 0.051 77.9)",
+          "oklch(49% 0.051 77.9)",
+          "oklch(61% 0.051 77.9)",
+          "oklch(72% 0.051 77.9)",
+          "oklch(84% 0.051 77.9)",
+          "oklch(95% 0.051 77.9)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Raga name on the dial glass; fitted so it stays one line between 28px and 116px."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "The masthead 'RAGA' wordmark; the only uppercase Rozha One."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base dark-surface prose and UI copy."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Manual paragraphs on cream paper."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tracked uppercase print on switches and plate buttons."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Knob and tala captions under dark controls."
+      },
+      "station": {
+        "displayName": "Station",
+        "purpose": "Fifteen raga names on the tuning band."
+      },
+      "swara": {
+        "displayName": "Swara",
+        "purpose": "Arohana and avarohana letters and subscripts on the ladder."
+      },
+      "tuner-label": {
+        "displayName": "Tuner Label",
+        "purpose": "The neutral Off air / Tuning / On air labels under the meter."
+      }
+    },
+    "shadows": [
+      {
+        "name": "cabinet-cast",
+        "value": "0 46px 84px rgba(0,0,0,.58), 0 16px 30px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,222,184,.3), inset 0 -16px 26px rgba(0,0,0,.36)",
+        "purpose": "Receiver lift and bakelite bevel."
+      },
+      {
+        "name": "glass-bezel",
+        "value": "inset 0 0 0 1px rgba(86,48,18,.38), 0 0 0 2px #1b0d09, 0 0 0 3px rgba(190,142,80,.6)",
+        "purpose": "Recessed dial glass gasket and brass rim."
+      },
+      {
+        "name": "grille-inset",
+        "value": "inset 0 2px 12px rgba(0,0,0,.68), inset 0 0 0 1px rgba(0,0,0,.55), 0 1px 0 rgba(255,214,170,.16)",
+        "purpose": "Recessed speaker well."
+      },
+      {
+        "name": "knob-cast",
+        "value": "inset 0 2px 3px rgba(255,205,160,.28), inset 0 -8px 12px rgba(0,0,0,.55), 0 8px 14px rgba(0,0,0,.5), 0 0 0 1px #120907",
+        "purpose": "Small Stop and Next knobs seated in bakelite."
+      },
+      {
+        "name": "play-knob-cast",
+        "value": "inset 0 2px 3px rgba(255,230,196,.42), inset 0 -9px 13px rgba(0,0,0,.5), 0 10px 16px rgba(0,0,0,.5), 0 0 0 1px #120907, 0 0 0 3px rgba(240,205,150,.14)",
+        "purpose": "Larger Play/Pause knob with brass halo."
+      },
+      {
+        "name": "paper-lift",
+        "value": "inset 0 0 0 1px rgba(86,48,18,.28), 0 14px 30px rgba(0,0,0,.38)",
+        "purpose": "Open manual sheets lifted above the dark room."
+      },
+      {
+        "name": "brass-badge",
+        "value": "0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,242,210,.85), inset 0 -1px 0 rgba(90,60,25,.5)",
+        "purpose": "The RAGA badge on the grille."
+      },
+      {
+        "name": "key-chip",
+        "value": "inset 0 0 0 1px rgba(86,48,18,.28), 0 1px 0 rgba(86,48,18,.2)",
+        "purpose": "Keyboard key chips printed on manual paper."
+      }
+    ],
+    "motion": [
+      {
+        "name": "needle-settle",
+        "value": "transform .65s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Tuning meter needle settling between Off air, Tuning and On air."
+      },
+      {
+        "name": "lamp-fade",
+        "value": "opacity .25s ease",
+        "purpose": "Jewel lamp illumination transitions."
+      },
+      {
+        "name": "lamp-flicker",
+        "value": "lampFlicker .3s steps(2,jump-none) infinite (green lamp delayed .15s)",
+        "purpose": "Both meter lamps alternate while a piece tunes in."
+      },
+      {
+        "name": "knob-press",
+        "value": "transform .12s ease, filter .15s ease, box-shadow .2s ease",
+        "purpose": "Knob hover and press feedback."
+      },
+      {
+        "name": "control-tint",
+        "value": "color .15s ease, border-color .15s ease, background .15s ease",
+        "purpose": "Switches, preset keys and plate buttons on hover or press."
+      },
+      {
+        "name": "radio-handover",
+        "value": "130ms tuning debounce; old piece fades 0.35s; new piece fades in 0.4s over generated static",
+        "purpose": "Tuning changes coalesce and audio hands over without a gap."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce collapses transitions/animations to .001ms; tuning lamps hold opacity .85; eye holds pulse .45",
+        "purpose": "Motion is never required to read state."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet",
+        "value": "860px"
+      },
+      {
+        "name": "phone",
+        "value": "560px"
+      },
+      {
+        "name": "coarse-pointer",
+        "value": "(pointer: coarse)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Play/Pause Knob",
+      "kind": "button",
+      "refersTo": "play-knob",
+      "description": "Large brass-collared bakelite knob that plays or pauses from the held position.",
+      "html": "<button class=\"ds-play-knob\" type=\"button\" aria-label=\"Play\">\n  <svg class=\"ds-icon ds-icon--play\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M8.6 5.4 18.4 12 8.6 18.6Z\"/></svg>\n  <svg class=\"ds-icon ds-icon--pause\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6.8\" y=\"5.6\" width=\"3.6\" height=\"12.8\" rx=\"1.1\"/><rect x=\"13.6\" y=\"5.6\" width=\"3.6\" height=\"12.8\" rx=\"1.1\"/></svg>\n</button>",
+      "css": ".ds-play-knob{display:grid;place-items:center;padding:0;width:78px;height:78px;border-radius:50%;cursor:pointer;color:var(--cream-text,#f1e3c4);border:3px solid transparent;background:radial-gradient(circle at 34% 28%,#834834 0%,#53271c 44%,#2f150f 100%) padding-box,linear-gradient(140deg,#ffe7b8 0%,#d2a666 26%,#936b3c 50%,#f6d49d 74%,#a87d45 100%) border-box;box-shadow:inset 0 2px 3px rgba(255,230,196,.42),inset 0 -9px 13px rgba(0,0,0,.5),0 10px 16px rgba(0,0,0,.5),0 0 0 1px #120907,0 0 0 3px rgba(240,205,150,.14);transition:transform .12s ease,filter .15s ease,box-shadow .2s ease;}\n.ds-play-knob:hover{filter:brightness(1.14)}\n.ds-play-knob:active{transform:translateY(1px) scale(.985)}\n.ds-play-knob:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-play-knob:disabled{opacity:.45;cursor:default}\n.ds-play-knob:disabled:hover{filter:none}\n.ds-icon{width:45%;height:45%;fill:#ffeccf;stroke:none}\n.ds-icon--pause{display:none}\n.ds-play-knob.ds-is-active .ds-icon--play{display:none}\n.ds-play-knob.ds-is-active .ds-icon--pause{display:block}\n.ds-play-knob.ds-is-active{box-shadow:inset 0 2px 3px rgba(255,225,190,.46),inset 0 -9px 13px rgba(0,0,0,.5),0 10px 16px rgba(0,0,0,.5),0 0 0 1px #120907,0 0 0 3px rgba(240,205,150,.28)}"
+    },
+    {
+      "name": "Small Transport Knob",
+      "kind": "button",
+      "refersTo": "small-knob",
+      "description": "Stop and Next knobs: 44–54px bakelite discs with a 2px brass collar and solid inline SVG icon.",
+      "html": "<button class=\"ds-small-knob\" type=\"button\" aria-label=\"Stop\">\n  <svg class=\"ds-small-knob__icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6.8\" y=\"6.8\" width=\"10.4\" height=\"10.4\" rx=\"1.1\"/></svg>\n</button>",
+      "css": ".ds-small-knob{display:grid;place-items:center;padding:0;width:50px;height:50px;border-radius:50%;cursor:pointer;color:var(--cream-text,#f1e3c4);border:2px solid transparent;background:radial-gradient(circle at 34% 28%,#6b3425 0%,#48221a 42%,#2a130e 78%,#1d0d09 100%) padding-box,linear-gradient(140deg,#efcf96 0%,#a67c46 30%,#6d4c24 55%,#d7b171 78%,#8a6335 100%) border-box;box-shadow:inset 0 2px 3px rgba(255,205,160,.28),inset 0 -8px 12px rgba(0,0,0,.55),0 8px 14px rgba(0,0,0,.5),0 0 0 1px #120907;transition:transform .12s ease,filter .15s ease,box-shadow .2s ease;}\n.ds-small-knob:hover{filter:brightness(1.14)}\n.ds-small-knob:active{transform:translateY(1px) scale(.985)}\n.ds-small-knob:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-small-knob:disabled{opacity:.45;cursor:default}\n.ds-small-knob:disabled:hover{filter:none}\n.ds-small-knob__icon{width:42%;height:42%;fill:currentColor;stroke:none}"
+    },
+    {
+      "name": "Jewel-Lamp Toggle Switch",
+      "kind": "chip",
+      "refersTo": "toggle-ink",
+      "description": "Plate toggle with a 7px jewel lamp; the ink variant sits on glass and the dark variant on bakelite.",
+      "html": "<button class=\"ds-toggle ds-toggle--ink\" type=\"button\" aria-pressed=\"true\"><i class=\"ds-lamp\" aria-hidden=\"true\"></i>Auto tune</button>\n<button class=\"ds-toggle ds-toggle--dark\" type=\"button\" aria-pressed=\"false\"><i class=\"ds-lamp\" aria-hidden=\"true\"></i>Auto leads</button>",
+      "css": ".ds-toggle{appearance:none;display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:4px;border:1px solid rgba(203,181,148,.28);background:transparent;color:var(--cream-dim,#cbb594);font:700 10px/1 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.13em;text-transform:uppercase;cursor:pointer;white-space:nowrap;transition:color .15s ease,border-color .15s ease;}\n.ds-toggle:hover{color:var(--cream-text,#f1e3c4);border-color:rgba(226,189,128,.6)}\n.ds-toggle:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-toggle:disabled{opacity:.45;cursor:default}\n.ds-toggle--ink{color:var(--ink-soft,#5c3f27);border-color:rgba(42,23,13,.35);background:rgba(255,250,236,.28);}\n.ds-toggle--ink:hover{color:var(--ink,#2a170d);border-color:rgba(42,23,13,.55)}\n.ds-toggle--ink:focus-visible{outline-color:var(--focus-dark,#7c2b17);outline-offset:2px}\n.ds-lamp{width:7px;height:7px;border-radius:50%;background:#4a2c1f;display:inline-block}\n.ds-toggle--ink .ds-lamp{background:rgba(42,23,13,.24)}\n.ds-toggle[aria-pressed=\"true\"]{color:var(--cream-text,#f1e3c4);border-color:rgba(203,165,100,.62)}\n.ds-toggle[aria-pressed=\"true\"] .ds-lamp{background:radial-gradient(circle at 35% 30%,#fff1cd 0 25%,#ffc670 60%,#c78a35 100%)}\n.ds-toggle--ink[aria-pressed=\"true\"]{color:var(--ink,#2a170d);border-color:rgba(143,42,23,.65)}\n.ds-toggle--ink[aria-pressed=\"true\"] .ds-lamp{background:radial-gradient(circle at 35% 30%,#f08a64 0 25%,#c13a22 65%,#7c2414 100%)}"
+    },
+    {
+      "name": "Lead Preset Key",
+      "kind": "chip",
+      "refersTo": "preset-key",
+      "description": "One of six lead-pair keys; unselected dark plate or selected brass key with a chevron between leads.",
+      "html": "<button class=\"ds-preset\" type=\"button\" aria-pressed=\"true\" aria-label=\"Flute then bowl\">\n  <span>flute</span>\n  <svg class=\"ds-chev\" viewBox=\"0 0 8 10\" aria-hidden=\"true\"><path d=\"M1.5 1 6.5 5 1.5 9\"/></svg>\n  <span>bowl</span>\n</button>",
+      "css": ".ds-preset{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border-radius:4px;border:1px solid rgba(203,181,148,.22);background:linear-gradient(180deg,rgba(255,205,150,.05),rgba(0,0,0,.12));color:var(--cream-dim,#cbb594);font:500 10.5px/1 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.05em;white-space:nowrap;cursor:pointer;transition:color .15s ease,border-color .15s ease,background .15s ease;}\n.ds-preset:hover{color:var(--cream-text,#f1e3c4);border-color:rgba(203,181,148,.45)}\n.ds-preset:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-preset:disabled{opacity:.45;cursor:default}\n.ds-preset[aria-pressed=\"true\"]{color:#2a170d;background:linear-gradient(180deg,#eccb8b,#c9995a);border-color:#e5bd7a;box-shadow:inset 0 1px 0 rgba(255,245,215,.55)}\n.ds-chev{width:6px;height:8px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.55}\n.ds-preset[aria-pressed=\"true\"] .ds-chev{opacity:.75}"
+    },
+    {
+      "name": "Dial Station",
+      "kind": "nav",
+      "refersTo": "dial-station",
+      "description": "A printed station on the scrollable 15-ragas tuning band; 12 tick graduations and a center station tick.",
+      "html": "<div class=\"ds-band\" role=\"radiogroup\" aria-label=\"Raga tuning dial\">\n  <button class=\"ds-station\" role=\"radio\" aria-checked=\"false\" type=\"button\">Kalyani</button>\n  <button class=\"ds-station ds-is-on\" role=\"radio\" aria-checked=\"true\" type=\"button\">Shankarabharanam</button>\n</div>",
+      "css": ".ds-band{position:relative;display:flex;overflow-x:auto;scrollbar-width:none;border-top:1px solid rgba(42,23,13,.22);background:#f1e2c2;padding:0 24px;}\n.ds-band::-webkit-scrollbar{display:none}\n.ds-station{position:relative;flex:0 0 124px;width:124px;appearance:none;background-color:transparent;border:0;margin:0;padding:26px 0 8px;font:500 10.5px/1.2 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft,#5c3f27);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:0;transition:color .15s ease;background-image:linear-gradient(to right,rgba(42,23,13,.26) 0 1px,rgba(42,23,13,0) 1px);background-size:calc(100% / 12) 6px;background-repeat:repeat-x;background-position:0 8px;}\n.ds-station::before{content:\"\";position:absolute;top:6px;left:50%;width:1px;height:11px;margin-left:-.5px;background:currentColor;opacity:.42}\n.ds-station.ds-is-on{color:var(--ink,#2a170d);font-weight:700}\n.ds-station.ds-is-on::before{opacity:.85}\n.ds-station:hover{color:var(--ink,#2a170d)}\n.ds-station:focus-visible{outline:2px solid var(--focus-dark,#7c2b17);outline-offset:-3px;border-radius:6px}"
+    },
+    {
+      "name": "Plate Button",
+      "kind": "button",
+      "refersTo": "plate-button",
+      "description": "Quiet transparent action plate for Copy link and Save WAV in the receiver lip.",
+      "html": "<button class=\"ds-plate\" type=\"button\">Copy link</button>",
+      "css": ".ds-plate{appearance:none;background:transparent;border:1px solid rgba(203,181,148,.24);color:var(--cream-dim,#cbb594);font:700 10px/1 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.16em;text-transform:uppercase;padding:8px 11px;border-radius:4px;cursor:pointer;transition:color .15s ease,border-color .15s ease;}\n.ds-plate:hover{color:var(--cream-text,#f1e3c4);border-color:rgba(226,189,128,.62)}\n.ds-plate:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-plate:disabled{opacity:.45;cursor:default}\n@media (pointer: coarse){.ds-plate{min-height:38px;padding:8px 12px}}"
+    },
+    {
+      "name": "Tuning Meter",
+      "kind": "custom",
+      "refersTo": "tuning-meter",
+      "description": "Quarter-circle state meter: needle -40/0/+40 degrees and red/green jewel lamps carry Off air, Tuning and On air with neutral labels.",
+      "html": "<div class=\"ds-tuner\" role=\"img\" aria-label=\"Tuning meter: off air\">\n  <svg class=\"ds-tuner__dial\" viewBox=\"0 0 150 76\" aria-hidden=\"true\">\n    <defs>\n      <radialGradient id=\"ds-lamp-red\" cx=\"38%\" cy=\"32%\" r=\"75%\">\n        <stop offset=\"0\" stop-color=\"#ffd6c9\"/><stop offset=\".45\" stop-color=\"#e2543c\"/><stop offset=\"1\" stop-color=\"#8f2a17\"/>\n      </radialGradient>\n      <radialGradient id=\"ds-lamp-green\" cx=\"38%\" cy=\"32%\" r=\"75%\">\n        <stop offset=\"0\" stop-color=\"#ccf8e0\"/><stop offset=\".45\" stop-color=\"#2fae6d\"/><stop offset=\"1\" stop-color=\"#135c37\"/>\n      </radialGradient>\n    </defs>\n    <path class=\"ds-tuner__arc\" d=\"M33.99 28.99 A58 58 0 0 1 116.01 28.99\"/>\n    <g class=\"ds-tuner__scale\" transform=\"translate(75 70)\">\n      <line class=\"ds-major\" x1=\"0\" y1=\"-59\" x2=\"0\" y2=\"-48\" transform=\"rotate(-45)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(-33.75)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(-22.5)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(-11.25)\"/>\n      <line class=\"ds-major\" x1=\"0\" y1=\"-60\" x2=\"0\" y2=\"-47\" transform=\"rotate(0)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(11.25)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(22.5)\"/>\n      <line x1=\"0\" y1=\"-57\" x2=\"0\" y2=\"-51\" transform=\"rotate(33.75)\"/>\n      <line class=\"ds-major\" x1=\"0\" y1=\"-59\" x2=\"0\" y2=\"-48\" transform=\"rotate(45)\"/>\n    </g>\n    <circle class=\"ds-tuner__lamp ds-tuner__lamp--off\" cx=\"24\" cy=\"33\" r=\"4.2\"/>\n    <circle class=\"ds-tuner__lamp ds-tuner__lamp--on\" cx=\"126\" cy=\"33\" r=\"4.2\"/>\n    <line class=\"ds-tuner__needle\" x1=\"75\" y1=\"68\" x2=\"75\" y2=\"20\"/>\n    <circle class=\"ds-tuner__pivot\" cx=\"75\" cy=\"68\" r=\"2.8\"/>\n  </svg>\n  <div class=\"ds-tuner__labels\" aria-hidden=\"true\"><span>Off air</span><span>Tuning</span><span>On air</span></div>\n</div>",
+      "css": ".ds-tuner{display:block;width:min(196px,68%);color:var(--ink-soft,#5c3f27);font:700 9px/1.2 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.07em;text-transform:uppercase;}\n.ds-tuner__dial{display:block;width:100%;height:auto;overflow:visible}\n.ds-tuner__arc{fill:none;stroke:var(--ink,#2a170d);stroke-opacity:.34;stroke-width:1.2}\n.ds-tuner__scale line{stroke:var(--ink,#2a170d);stroke-opacity:.42;stroke-width:1.1;stroke-linecap:round}\n.ds-tuner__scale .ds-major{stroke-opacity:.85;stroke-width:1.5}\n.ds-tuner__needle{stroke:var(--red,#c13a22);stroke-width:2;stroke-linecap:round;transform-origin:75px 68px;transform-box:view-box;transform:rotate(-40deg);transition:transform .65s cubic-bezier(.16,1,.3,1)}\n.ds-tuner.ds-is-tuning .ds-tuner__needle{transition:none;transform:rotate(0deg)}\n.ds-tuner.ds-is-onair .ds-tuner__needle{transform:rotate(40deg)}\n.ds-tuner__pivot{fill:var(--red,#c13a22)}\n.ds-tuner__lamp{stroke:#1d0f0b;stroke-width:.8;opacity:.18;transition:opacity .25s ease}\n.ds-tuner__lamp--off{fill:url(#ds-lamp-red)}\n.ds-tuner__lamp--on{fill:url(#ds-lamp-green)}\n.ds-tuner:not(.ds-is-onair):not(.ds-is-tuning) .ds-tuner__lamp--off{opacity:1}\n.ds-tuner.ds-is-onair .ds-tuner__lamp--on{opacity:1}\n.ds-tuner.ds-is-tuning .ds-tuner__lamp--off{animation:ds-lampFlicker .3s steps(2,jump-none) infinite}\n.ds-tuner.ds-is-tuning .ds-tuner__lamp--on{animation:ds-lampFlicker .3s steps(2,jump-none) .15s infinite}\n@keyframes ds-lampFlicker{0%,49%{opacity:1}50%,100%{opacity:.18}}\n.ds-tuner__labels{display:flex;justify-content:space-between;gap:4px;margin-top:2px;padding:0 1px}\n.ds-tuner__labels span{white-space:nowrap}\n@media (prefers-reduced-motion: reduce){.ds-tuner.ds-is-tuning .ds-tuner__lamp{animation:none;opacity:.85}.ds-tuner__needle{transition:none}}"
+    },
+    {
+      "name": "Tala Magic Eye",
+      "kind": "custom",
+      "refersTo": "magic-eye",
+      "description": "Emerald tuning eye in a brass bezel; 16 dashed marks and a dark wedge pulse with the 16 eighths of Adi tala.",
+      "html": "<div class=\"ds-eye-wrap\">\n  <svg class=\"ds-eye\" viewBox=\"0 0 100 100\" role=\"img\" aria-label=\"Tala eye\">\n    <defs>\n      <radialGradient id=\"ds-eye-brass\" cx=\"32%\" cy=\"26%\" r=\"80%\">\n        <stop offset=\"0\" stop-color=\"#f2d39c\"/><stop offset=\".3\" stop-color=\"#bd9154\"/><stop offset=\".68\" stop-color=\"#6f4d26\"/><stop offset=\"1\" stop-color=\"#2b1b0d\"/>\n      </radialGradient>\n      <radialGradient id=\"ds-eye-glass\" cx=\"34%\" cy=\"30%\" r=\"78%\">\n        <stop offset=\"0\" stop-color=\"#d7ffee\"/><stop offset=\".32\" stop-color=\"#55e7a2\"/><stop offset=\".6\" stop-color=\"#1d9d64\"/><stop offset=\"1\" stop-color=\"#0a3524\"/>\n      </radialGradient>\n      <radialGradient id=\"ds-eye-pin\" cx=\"35%\" cy=\"30%\" r=\"75%\">\n        <stop offset=\"0\" stop-color=\"#3c2618\"/><stop offset=\"1\" stop-color=\"#0a0604\"/>\n      </radialGradient>\n      <clipPath id=\"ds-eye-clip\"><circle cx=\"50\" cy=\"50\" r=\"37\"/></clipPath>\n    </defs>\n    <circle cx=\"50\" cy=\"50\" r=\"47\" fill=\"url(#ds-eye-brass)\"/>\n    <circle cx=\"50\" cy=\"50\" r=\"45.2\" fill=\"none\" stroke=\"#f0d199\" stroke-width=\"1.4\" stroke-dasharray=\"0.34 0.66\" stroke-linecap=\"round\" pathLength=\"16\" opacity=\".62\"/>\n    <circle cx=\"50\" cy=\"50\" r=\"46.4\" fill=\"none\" stroke=\"#2a190d\" stroke-width=\"1\" opacity=\".75\"/>\n    <circle cx=\"50\" cy=\"50\" r=\"37\" fill=\"url(#ds-eye-glass)\"/>\n    <path class=\"ds-eye__wedge\" clip-path=\"url(#ds-eye-clip)\" d=\"M50 50 L16.59 -2.23 A62 62 0 0 1 83.41 -2.23 Z\"/>\n    <circle cx=\"50\" cy=\"50\" r=\"10\" fill=\"url(#ds-eye-pin)\"/>\n  </svg>\n  <span class=\"ds-eye__caption\">Tala</span>\n</div>",
+      "css": ".ds-eye-wrap{display:inline-flex;flex-direction:column;align-items:center;gap:8px}\n.ds-eye{width:64px;aspect-ratio:1;overflow:visible;--pulse:.45;filter:brightness(calc(.86 + var(--pulse) * .22))}\n.ds-eye__wedge{clip-path:url(#ds-eye-clip);fill:#04100a;opacity:.86}\n.ds-eye__caption{font:700 9.5px/1 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.2em;text-transform:uppercase;color:var(--cream-dim,#cbb594)}"
+    },
+    {
+      "name": "Manual Sheet",
+      "kind": "card",
+      "refersTo": "manual-sheet",
+      "description": "Paper dropdown under the receiver for Player help and About Raga; cream paper panel opened by a tracked summary.",
+      "html": "<details class=\"ds-sheet\" open>\n  <summary>Player help</summary>\n  <div class=\"ds-sheet__body\">\n    <h3>Listening</h3>\n    <p>Turn the dial to pick a raga, or let <strong>Auto tune</strong> wander through all fifteen.</p>\n    <p><span class=\"ds-kbd\">Space</span> Play or pause <span class=\"ds-kbd\">S</span> Stop and return to start</p>\n    <p class=\"ds-sheet__fine\">Typefaces: Rozha One &amp; Yantramanav under the SIL Open Font License 1.1.</p>\n  </div>\n</details>",
+      "css": ".ds-sheet{margin:0;padding:0;font-family:var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);}\n.ds-sheet summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:9px;font:700 10.5px/1 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:var(--cream-dim,#cbb594);padding:6px 4px;}\n.ds-sheet summary::-webkit-details-marker{display:none}\n.ds-sheet summary::before{content:\"\";width:0;height:0;border-left:5px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .2s ease}\n.ds-sheet[open] summary{color:var(--cream-text,#f1e3c4)}\n.ds-sheet[open] summary::before{transform:rotate(90deg)}\n.ds-sheet summary:hover{color:var(--cream-text,#f1e3c4)}\n.ds-sheet summary:focus-visible{outline:2px solid var(--focus-light,#ffe0a8);outline-offset:3px}\n.ds-sheet__body{margin-top:8px;padding:24px 28px;border-radius:10px;background:linear-gradient(180deg,#f4e8cd,#ead8b4);color:var(--ink,#2a170d);box-shadow:inset 0 0 0 1px rgba(86,48,18,.28),0 14px 30px rgba(0,0,0,.38);font-size:14px;line-height:1.58}\n.ds-sheet__body h3{margin:0 0 .4em;font:700 11.5px/1.3 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft,#5c3f27)}\n.ds-sheet__body p{margin:0 0 .85em}\n.ds-sheet__body p:last-child{margin-bottom:0}\n.ds-sheet__body strong{font-weight:700}\n.ds-sheet__fine{font-size:12px;color:var(--ink-soft,#5c3f27)}\n.ds-kbd{display:inline-block;min-width:2.4em;text-align:center;padding:2px 6px;border-radius:4px;background:#ebe0c4;box-shadow:inset 0 0 0 1px rgba(86,48,18,.28),0 1px 0 rgba(86,48,18,.2);font:700 11px/1.5 var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);letter-spacing:.03em;color:var(--ink,#2a170d)}"
+    },
+    {
+      "name": "Dial Glass",
+      "kind": "card",
+      "refersTo": "dial-glass",
+      "description": "Lit cream reading pane with sepia ink, recessed bezel and soft-light sheen; carries raga name and cast.",
+      "html": "<div class=\"ds-glass\">\n  <h2 class=\"ds-glass__name\">Kalyani</h2>\n  <p class=\"ds-glass__cast\">guitar and flute <span class=\"ds-glass__sep\" aria-hidden=\"true\">·</span> <span class=\"ds-glass__tnum\">1:04</span></p>\n</div>",
+      "css": ".ds-glass{position:relative;overflow:hidden;border-radius:16px;padding:18px 24px 13px;color:var(--ink,#2a170d);background:linear-gradient(180deg,rgba(120,74,30,0) 58%,rgba(120,74,30,.2) 100%),radial-gradient(125% 180% at 50% -25%,#fff3d2 0%,#f9eccd 26%,#f1e2c2 56%,#e6d4ad 100%);border-top:1px solid rgba(255,247,222,.65);box-shadow:inset 0 0 0 1px rgba(86,48,18,.38),0 0 0 2px #1b0d09,0 0 0 3px rgba(190,142,80,.6);font-family:var(--font-ui,\"Yantramanav\",\"Helvetica Neue\",Arial,sans-serif);}\n.ds-glass::after{content:\"\";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(114deg,rgba(255,255,255,.24) 0%,rgba(255,255,255,0) 24%,rgba(255,255,255,0) 72%,rgba(255,236,198,.12) 100%);mix-blend-mode:soft-light;}\n.ds-glass__name{position:relative;z-index:1;margin:0;display:inline-block;font-family:var(--font-display,\"Rozha One\",\"Bodoni 72\",Didot,serif);font-weight:400;font-size:clamp(44px,12vw,92px);line-height:.94;letter-spacing:.005em;white-space:nowrap}\n.ds-glass__cast{position:relative;z-index:1;margin:8px 0 0;display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;font-size:14px;font-weight:500;letter-spacing:.015em;color:var(--ink-soft,#5c3f27)}\n.ds-glass__sep{color:var(--ink-faint,#7b5b3d)}\n.ds-glass__tnum{font-variant-numeric:tabular-nums}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Valve Set",
+    "overview": "The page is a 1960s All India Radio home receiver in a dark evening room, not a music-app card. Every surface belongs to the cabinet: oxblood bakelite with a cast shadow, a lit cream dial glass with sepia ink, a cane-weave grille with a brass badge, brass-collared knobs, one emerald magic eye and a quarter-circle tuning meter. The raga is the station on the band; the receiver is the player.\n\nThe system is material-first and instrument-led. Depth comes from bevels, inset rims, brass gradients and warm light, never from flat UI cards. Type splits cleanly between Rozha One as the printed station name and Yantramanav as the compact dial print for stations, swaras, labels and manuals. State is shown by the instruments — a moving meter needle and two jewel lamps, a pulsing tala eye, a tick-marked station band — so the chrome stays quiet while sound is the product.",
+    "keyCharacteristics": [
+      "Oxblood bakelite cabinet, lit cream dial glass in sepia ink, warm manual paper, cane weave and brass hardware.",
+      "One emerald magic eye and two tuning-meter jewel lamps; a single signal-red needle and dial pointer; amber as the only live interaction accent on dark.",
+      "Rozha One reserved for wordmark and raga name; Yantramanav carries every label, swara, station and manual paragraph.",
+      "Radio state instrumented on the quarter-circle meter (needle position + lamp illumination), with neutral Off air / Tuning / On air labels and no status lamp.",
+      "Physical control grammar: collared knobs, plate keys, toggle switches with jewel lamps, a draggable station dial, paper dropdowns.",
+      "One fixed dark scheme (`color-scheme: dark`), fluid clamp layout, and reduced-motion-safe instruments."
+    ],
+    "rules": [
+      {
+        "name": "The Evening-Room Rule",
+        "body": "One dark scene only: the page declares `color-scheme: dark` and never offers a light theme; light exists only as warm cream glass and manual paper lit inside the oxblood cabinet, never as white UI cards.",
+        "section": "colors"
+      },
+      {
+        "name": "The Meter-Only Rule",
+        "body": "State is carried only by the quarter-circle tuning meter: needle at −40° with red lamp lit = Off air/paused; needle vibrating around 0° with both lamps flickering = Tuning; needle at +40° with green lamp lit = On air. The three labels Off air · Tuning · On air stay one neutral style (Yantramanav 700 9px, Soft Sepia Ink). Never add a status lamp, colored state label or \"Ready\" text; visible status copy is reserved for errors in Deep Error Red, and live state is announced only in the sr-only status live region.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal-Red Rule",
+        "body": "Red is an instrument color, not decoration: it appears on the meter needle and pivot, the dial pointer, the Off air lamp and error text; it never fills a button, switch or selected key. Amber is the only warm interaction accent on dark surfaces.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two-Face Rule",
+        "body": "Rozha One is reserved for the wordmark and the raga name on the glass; every other word — controls, stations, swaras, labels, manuals — is Yantramanav (system mono only for inline code).",
+        "section": "typography"
+      },
+      {
+        "name": "The Fit-to-Glass Rule",
+        "body": "The raga name never wraps or truncates: the glass sets a 92px display base, then measures at 100px and rescales between 28px and 116px to fill the glass column, with letter-spacing removed below 560px.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lit-from-Within Rule",
+        "body": "Depth is material, never a drop shadow on a flat card: every surface gets a lit top edge, a shaded lower edge, and an inset or cast shadow that describes the cabinet — glass recessed behind a brass hairline, knobs seated on bakelite, paper lifted above the room.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every radio state on the quarter-circle tuning meter: needle −40° plus red lamp for Off air, a vibrating ~0° needle plus alternating lamp flicker for Tuning, and +40° plus green lamp for On air; leave all three labels in neutral Soft Sepia Ink.",
+      "Do declare `color-scheme: dark` and keep light surfaces warm Dial Cream or Manual Paper, never pure white.",
+      "Do build depth from material gradients, lit top edges, inset rims, brass collars and soft cast shadows.",
+      "Do use Rozha One only for the masthead wordmark and the raga name; set everything else in Yantramanav.",
+      "Do match focus rings to their surface: Lamp Focus Amber on dark, Oxblood Focus on glass and paper, always 2px.",
+      "Do fit the raga name between 28px and 116px so it fills the glass on one line without wrapping or clipping.",
+      "Do keep coarse-pointer targets comfortable: 38px plate buttons and mute icon, at least 34px keys and switches."
+    ],
+    "donts": [
+      "Don't add a \"Ready\" status word, a top-right status lamp, colored state labels or another progress indicator; the meter carries state and the live region is sr-only.",
+      "Don't use Signal Red as a button fill, selection background or decorative accent; keep it on the needle, pivot, band pointer, Off air lamp and error copy.",
+      "Don't substitute flat cards, white panels, generic Material elevation or hard offset shadows for the bakelite, glass, cane and paper materials.",
+      "Don't use emoji, icon fonts or external icon packages; use inline SVG with solid/line strokes like the transport and mute icons.",
+      "Don't leave motion unguarded: under `prefers-reduced-motion: reduce`, stop transitions and flicker, hold tuning lamps at .85 opacity, freeze the eye at pulse .45 and keep the needle still.",
+      "Don't set the raga name in uppercase or in a second display face; Rozha One title case on the glass, with the uppercase wordmark as the only display exception."
+    ]
+  }
+}

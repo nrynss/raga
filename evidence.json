@@ -3,9 +3,9 @@
   "format_version": "1.2",
   "$schema": "https://vimanam.dev/nasca/schemas/evidence-v1.schema.json",
   "provenance": {
-    "commit": "91cb1d07c91d08fe4cdbf14ff8a21dae178701f9",
+    "commit": "d86cb991a6b1c054c8bf233ea43a7d7fb517503a",
     "nasca_version": "0.10.0",
-    "generated_at": "2026-12-29T10:54:38Z"
+    "generated_at": "2026-12-29T13:14:47Z"
   },
   "elements": {
     "/components/schemas/Health": {
@@ -25,6 +25,97 @@
         "file": "server/main.blood",
         "start_line": 8,
         "end_line": 8
+      }
+    },
+    "/components/schemas/NoteView": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 72,
+        "end_line": 87
+      }
+    },
+    "/components/schemas/NoteView/description": {
+      "evidence": "inferred"
+    },
+    "/components/schemas/NoteView/properties/at": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 81,
+        "end_line": 81
+      }
+    },
+    "/components/schemas/NoteView/properties/gain": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 83,
+        "end_line": 83
+      }
+    },
+    "/components/schemas/NoteView/properties/layer": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 75,
+        "end_line": 75
+      }
+    },
+    "/components/schemas/NoteView/properties/length": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 82,
+        "end_line": 82
+      }
+    },
+    "/components/schemas/NoteView/properties/midi": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 79,
+        "end_line": 79
+      }
+    },
+    "/components/schemas/NoteView/properties/roll": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 86,
+        "end_line": 86
+      }
+    },
+    "/components/schemas/NoteView/properties/roll/items": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 86,
+        "end_line": 86
+      }
+    },
+    "/components/schemas/NoteView/properties/shake": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 85,
+        "end_line": 85
+      }
+    },
+    "/components/schemas/NoteView/properties/slide": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 84,
+        "end_line": 84
+      }
+    },
+    "/components/schemas/NoteView/properties/sound": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 77,
+        "end_line": 77
       }
     },
     "/components/schemas/PairView": {
@@ -190,8 +281,8 @@
       "depends_on": [
         {
           "file": "server/main.blood",
-          "start_line": 77,
-          "end_line": 77,
+          "start_line": 82,
+          "end_line": 82,
           "kind": "helper",
           "name": "home"
         }
@@ -204,14 +295,194 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 78,
-        "end_line": 78
+        "start_line": 83,
+        "end_line": 83
       }
     },
     "/paths/GET ~1/responses/200/description": {
       "evidence": "inferred"
     },
     "/paths/GET ~1/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 50,
+        "end_line": 50
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 72,
+          "end_line": 87,
+          "kind": "type_definition",
+          "name": "NoteView"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 115,
+          "end_line": 115,
+          "kind": "helper",
+          "name": "api_notes"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1notes/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/parameters/0": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1notes/parameters/0/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/parameters/1": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1notes/parameters/1/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/parameters/2": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1notes/parameters/2/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/parameters/3": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1notes/parameters/3/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 115,
+        "end_line": 121
+      }
+    },
+    "/paths/GET ~1api~1notes/responses/200/items": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 115,
+        "end_line": 121
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 72,
+          "end_line": 87,
+          "kind": "type_definition",
+          "name": "NoteView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 72,
+          "end_line": 87,
+          "kind": "schema_ref",
+          "name": "NoteView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 75,
+          "end_line": 75,
+          "kind": "type_definition",
+          "name": "NoteView.layer"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 77,
+          "end_line": 77,
+          "kind": "type_definition",
+          "name": "NoteView.sound"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 79,
+          "end_line": 79,
+          "kind": "type_definition",
+          "name": "NoteView.midi"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 81,
+          "end_line": 81,
+          "kind": "type_definition",
+          "name": "NoteView.at"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 82,
+          "end_line": 82,
+          "kind": "type_definition",
+          "name": "NoteView.length"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 83,
+          "end_line": 83,
+          "kind": "type_definition",
+          "name": "NoteView.gain"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 84,
+          "end_line": 84,
+          "kind": "type_definition",
+          "name": "NoteView.slide"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 85,
+          "end_line": 85,
+          "kind": "type_definition",
+          "name": "NoteView.shake"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 86,
+          "end_line": 86,
+          "kind": "type_definition",
+          "name": "NoteView.roll"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1notes/responses/404": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 20,
+        "end_line": 20
+      }
+    },
+    "/paths/GET ~1api~1notes/responses/404/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1notes/summary": {
       "evidence": "inferred"
     },
     "/paths/GET ~1api~1pairs": {
@@ -231,8 +502,8 @@
         },
         {
           "file": "server/main.blood",
-          "start_line": 97,
-          "end_line": 97,
+          "start_line": 102,
+          "end_line": 102,
           "kind": "helper",
           "name": "api_pairs"
         }
@@ -242,16 +513,16 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 97,
-        "end_line": 98
+        "start_line": 102,
+        "end_line": 103
       }
     },
     "/paths/GET ~1api~1pairs/responses/200/items": {
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 97,
-        "end_line": 98
+        "start_line": 102,
+        "end_line": 103
       },
       "depends_on": [
         {
@@ -304,8 +575,8 @@
         },
         {
           "file": "server/main.blood",
-          "start_line": 101,
-          "end_line": 101,
+          "start_line": 106,
+          "end_line": 106,
           "kind": "helper",
           "name": "api_piece"
         }
@@ -318,8 +589,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 46,
+        "end_line": 46
       }
     },
     "/paths/GET ~1api~1piece/parameters/0/description": {
@@ -329,8 +600,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 46,
+        "end_line": 46
       }
     },
     "/paths/GET ~1api~1piece/parameters/1/description": {
@@ -340,8 +611,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 46,
+        "end_line": 46
       }
     },
     "/paths/GET ~1api~1piece/parameters/2/description": {
@@ -351,8 +622,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 46,
+        "end_line": 46
       }
     },
     "/paths/GET ~1api~1piece/parameters/3/description": {
@@ -362,8 +633,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 101,
-        "end_line": 107
+        "start_line": 106,
+        "end_line": 112
       },
       "depends_on": [
         {
@@ -469,8 +740,8 @@
         },
         {
           "file": "server/main.blood",
-          "start_line": 93,
-          "end_line": 93,
+          "start_line": 98,
+          "end_line": 98,
           "kind": "helper",
           "name": "api_ragas"
         }
@@ -480,16 +751,16 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 93,
-        "end_line": 94
+        "start_line": 98,
+        "end_line": 99
       }
     },
     "/paths/GET ~1api~1ragas/responses/200/items": {
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 93,
-        "end_line": 94
+        "start_line": 98,
+        "end_line": 99
       },
       "depends_on": [
         {
@@ -543,14 +814,14 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 50,
-        "end_line": 50
+        "start_line": 55,
+        "end_line": 55
       },
       "depends_on": [
         {
           "file": "server/main.blood",
-          "start_line": 110,
-          "end_line": 110,
+          "start_line": 124,
+          "end_line": 124,
           "kind": "helper",
           "name": "api_wav"
         }
@@ -563,8 +834,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 56,
+        "end_line": 56
       }
     },
     "/paths/GET ~1api~1wav/parameters/0/description": {
@@ -574,8 +845,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 56,
+        "end_line": 56
       }
     },
     "/paths/GET ~1api~1wav/parameters/1/description": {
@@ -585,8 +856,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 56,
+        "end_line": 56
       }
     },
     "/paths/GET ~1api~1wav/parameters/2/description": {
@@ -596,8 +867,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 51,
-        "end_line": 51
+        "start_line": 56,
+        "end_line": 56
       }
     },
     "/paths/GET ~1api~1wav/parameters/3/description": {
@@ -607,8 +878,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 117,
-        "end_line": 117
+        "start_line": 131,
+        "end_line": 131
       }
     },
     "/paths/GET ~1api~1wav/responses/404": {
@@ -642,8 +913,8 @@
         },
         {
           "file": "server/main.blood",
-          "start_line": 89,
-          "end_line": 89,
+          "start_line": 94,
+          "end_line": 94,
           "kind": "helper",
           "name": "healthz"
         }
@@ -653,8 +924,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 90,
-        "end_line": 90
+        "start_line": 95,
+        "end_line": 95
       },
       "depends_on": [
         {
@@ -693,8 +964,8 @@
       "depends_on": [
         {
           "file": "server/main.blood",
-          "start_line": 81,
-          "end_line": 81,
+          "start_line": 86,
+          "end_line": 86,
           "kind": "helper",
           "name": "page_js"
         }
@@ -707,8 +978,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 82,
-        "end_line": 82
+        "start_line": 87,
+        "end_line": 87
       }
     },
     "/paths/GET ~1page.js/responses/200/description": {
@@ -727,8 +998,8 @@
       "depends_on": [
         {
           "file": "server/main.blood",
-          "start_line": 85,
-          "end_line": 85,
+          "start_line": 90,
+          "end_line": 90,
           "kind": "helper",
           "name": "wasm_module"
         }
@@ -741,8 +1012,8 @@
       "evidence": "cited",
       "citation": {
         "file": "server/main.blood",
-        "start_line": 86,
-        "end_line": 86
+        "start_line": 91,
+        "end_line": 91
       }
     },
     "/paths/GET ~1raga.wasm/responses/200/description": {

@@ -12,6 +12,48 @@ paths:
           description: "The page."
           content:
             "text/html": {}
+  "/api/notes":
+    get:
+      summary: "One piece's whole note score, in time order."
+      description: "Every note of the piece: its layer, instrument, pitch, timing and expression."
+      parameters:
+        - name: "raga"
+          in: "query"
+          required: true
+          description: "Id of the raga, as listed by /api/ragas."
+          schema:
+            type: "string"
+        - name: "seed"
+          in: "query"
+          required: true
+          description: "Seed that picks the tune: the same seed gives the same piece."
+          schema:
+            type: "integer"
+        - name: "a"
+          in: "query"
+          required: true
+          description: "Id of the first lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+        - name: "b"
+          in: "query"
+          required: true
+          description: "Id of the second lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/NoteView"
+        "404":
+          description: "No raga or lead pair has those ids."
+          content:
+            "application/problem+json": {}
   "/api/pairs":
     get:
       summary: "The lead instruments, in the order they play."
@@ -151,6 +193,40 @@ components:
         - "status"
       properties:
         status:
+          type: "string"
+    NoteView:
+      type: "object"
+      description: "One note of a dealt piece's score, as the API and the page show it."
+      required:
+        - "at"
+        - "gain"
+        - "layer"
+        - "length"
+        - "midi"
+        - "roll"
+        - "shake"
+        - "slide"
+        - "sound"
+      properties:
+        at:
+          type: "number"
+        gain:
+          type: "number"
+        layer:
+          type: "string"
+        length:
+          type: "number"
+        midi:
+          type: "number"
+        roll:
+          type: "array"
+          items:
+            type: "number"
+        shake:
+          type: "number"
+        slide:
+          type: "number"
+        sound:
           type: "string"
     PairView:
       type: "object"

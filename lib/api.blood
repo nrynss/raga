@@ -68,6 +68,76 @@ pub fn piece_json(raga_id: str, seed: u64, a: str, b: str) -> Option<str> {
     }
 }
 
+/// One note of a dealt piece's score, as the API and the page show it.
+@derive(std.Json)
+pub struct NoteView {
+    /// `background`, `beats` or `moments`.
+    pub layer: str,
+    /// `pad`, `tap`, `tanpura`, `flute`, `thom`, `nam`, `guitar` or `bowl`.
+    pub sound: str,
+    /// MIDI note number; the ragas are not in the piano's tuning.
+    pub midi: f64,
+    /// Start, in eighths of a second's step (`STEP_SECONDS` in the page).
+    pub at: f64,
+    pub length: f64,
+    pub gain: f64,
+    pub slide: f64,
+    pub shake: f64,
+    pub roll: Vec<f64>,
+}
+
+priv fn layer_name(layer: Layer) -> str {
+    match layer {
+        .Background => "background",
+        .Beats => "beats",
+        .Moments => "moments",
+    }
+}
+
+priv fn sound_name(sound: Sound) -> str {
+    match sound {
+        .Pad => "pad",
+        .Tap => "tap",
+        .Tanpura => "tanpura",
+        .Flute => "flute",
+        .Thom => "thom",
+        .Nam => "nam",
+        .Guitar => "guitar",
+        .Bowl => "bowl",
+    }
+}
+
+/// The whole score of one dealt piece: every note, in the order it starts.
+pub fn notes_for(raga_id: str, seed: u64, a: str, b: str) -> Option<Vec<NoteView>> {
+    let piece = match piece_for(raga_id, seed, a, b) {
+        .Some(x) => x
+        .None => return .None
+    }
+    let items: Vec<NoteView> = []
+    for n in piece.recital.notes {
+        items.push(NoteView {
+            layer: layer_name(n.layer),
+            sound: sound_name(n.sound),
+            midi: n.midi,
+            at: n.at,
+            length: n.length,
+            gain: n.gain,
+            slide: n.slide,
+            shake: n.shake,
+            roll: n.roll,
+        })
+    }
+    .Some(items)
+}
+
+/// One dealt piece's note score as JSON, or `None` when the ids are not known.
+pub fn notes_json(raga_id: str, seed: u64, a: str, b: str) -> Option<str> {
+    match notes_for(raga_id, seed, a, b) {
+        .Some(notes) => .Some(std.json.encode(notes))
+        .None => .None
+    }
+}
+
 /// Every raga, as the page lists them.
 pub fn raga_views() -> Vec<RagaView> {
     let items: Vec<RagaView> = []
