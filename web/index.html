@@ -678,19 +678,24 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
               <p>Every piece comes from rules and chance: a tanpura, a scale, a mridangam and three phrases, about a minute long. Nothing is recorded or sampled.</p>
               <p>The same raga, seed and leads always give the same notes and samples. <code>lib/testdata/fingerprints.json</code> holds prints from Kindread's original code; tests check every row.</p>
               <h3>The engine</h3>
-              <p>One Blood package (<code>lib/</code>) holds pure logic and DSP with no host access: raga rules, notation, composition, synthesis and WAV encoding. It compiles to <code>web/raga.wasm</code> for the page and links natively into the server.</p>
+              <p>One Blood package (<code>lib/</code>) carries the whole music system with <code>caps: []</code>: raga rules, notation, composition, synthesis and WAV encoding. No host access, dependencies or samples.</p>
+              <p>Blood compiles it to a 235 KB WebAssembly module with zero imports for the page and to a 1.1 MB native server binary. One language runs from the raga rules to the HTTP API.</p>
               <h3>Depth</h3>
-              <p>Each piece is a note list: layer, sound, pitch, start, length, gain, slide, shake and roll in eighths of a 0.37 s step. <code>lib/raga.blood</code> shapes ragas, <code>lib/recital.blood</code> writes recitals, <code>lib/synth.blood</code> voices eight instruments, and <code>lib/render.blood</code> mixes filters, an overlap-save FFT echo and a limiter.</p>
+              <p>Each piece is a note list: layer, sound, pitch, start, length, gain, slide, shake and roll in eighths of a 0.37 s step. <code>lib/raga.blood</code> shapes ragas, <code>lib/recital.blood</code> writes recitals, <code>lib/synth.blood</code> voices eight instruments, and <code>lib/render.blood</code> mixes filters, an overlap-save f64 FFT echo and a limiter.</p>
               <p>Output is Float32 stereo at 48 kHz; WAV encoding writes 16-bit PCM. The wasm exports stateless <code>raga_*</code> calls for lists, piece metadata, note scores, frames, rendering and WAV bytes.</p>
+              <p>A 54 s piece renders in about 1.6 s in wasm, roughly 34x realtime, and reaches a WAV in about 1.7 s on the native server. A render peaks near 106 MB of wasm memory, down 35% from 163 MB with bit-identical samples.</p>
+              <h3>A Blood showcase</h3>
+              <p>Blood carries the whole stack in one language. Raga rules, composition, DSP, WAV encoding, WebAssembly and the native HTTP server all come from one workspace, with <code>caps: []</code> in the library package.</p>
+              <p>Blood turns that package into a 235 KB browser module and a 1.1 MB server, with zero wasm imports and 54 passing tests. Small binaries, a compact memory budget and fast renders come from the language and its stdlib doing the work, not from a stack of frameworks.</p>
             </div>
             <div>
               <h3>In the page</h3>
-              <p>The page is one HTML file and one ES module with inline CSS, SVG instruments and base64 fonts; there is no framework or build step.</p>
+              <p>One HTML file, one ES module and the wasm make the whole receiver in about 420 KB. CSS, SVG instruments and OFL fonts stay inline; there is no framework, bundler, npm or build step.</p>
               <p>A Web Worker renders whole pieces: the current piece tunes in while you read, and the next renders during playback. Changing raga or leads preempts the worker and coalesces quick changes to the last choice.</p>
-              <p>The ladder derives its swara lights from the same note score Blood renders, exposed through wasm and <code>/api/notes</code>. The dial, glass, magic eye, tuning meter and grille are inline SVG and CSS.</p>
+              <p>The main thread keeps about 1 MB of wasm memory; each rendered piece is a 20 MB stereo buffer, and the worker reuses one wasm instance. The ladder derives its swara lights from the same note score Blood renders, exposed through wasm and <code>/api/notes</code>. The dial, glass, magic eye, tuning meter and grille are inline SVG and CSS.</p>
               <h3>The server and its contract</h3>
               <p>The same Blood library answers <code>GET /api/ragas</code>, <code>/api/pairs</code>, <code>/api/piece</code>, <code>/api/notes</code> and <code>/api/wav</code>, and serves <code>/</code>, <code>/page.js</code>, <code>/raga.wasm</code> and <code>/healthz</code>.</p>
-              <p>Nasca discovers these routes from <code>server/main.blood</code> and verifies <code>openapi.yaml</code> and <code>evidence.json</code>: nine routes, five schemas and 105 evidence elements. <code>blood test</code> runs 52 tests, including Kindread's note fingerprints.</p>
+              <p>The native server idles at a few megabytes of RAM and peaks near 105 MB while rendering a WAV, under a 256 MB container cap. Nasca discovers these routes from <code>server/main.blood</code> and verifies <code>openapi.yaml</code> and <code>evidence.json</code>: nine routes, five schemas and 105 evidence elements. <code>blood test</code> runs 54 tests, including Kindread's note fingerprints.</p>
               <h3>Source, licence and type</h3>
               <p>Source: <a href="https://github.com/nrynss/raga" target="_blank" rel="noopener noreferrer">github.com/nrynss/raga</a>, under the Apache License 2.0. Built with <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener noreferrer">Blood</a> and <a href="https://github.com/noemaforge/nasca" target="_blank" rel="noopener noreferrer">Nasca</a> (<a href="https://vimanam.dev/nasca/" target="_blank" rel="noopener noreferrer">docs</a>).</p>
               <p class="sheet__fine">Typefaces: Rozha One © 2014 Indian Type Foundry; Yantramanav © 2014 Erin McLaughlin / 2010 Google, under the SIL Open Font License 1.1.</p>
