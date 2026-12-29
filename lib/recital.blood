@@ -1,0 +1,315 @@
+namespace raga
+
+// The ragas one after another, in a random order, each played a little
+// differently every time.
+
+/// Every raga is heard from the same Sa.
+priv const SA: f64 = 48.0
+/// An eighth, at 81 beats a minute.
+pub const STEP_SECONDS: f64 = 0.37
+/// Silence between two ragas, in eighths.
+priv const PAUSE: f64 = 6.0
+
+/// The instruments that carry the tune. Each raga has two, which take turns.
+@derive(Copy, Eq, Show)
+pub enum Lead {
+    Flute,
+    Bowl,
+    Guitar,
+}
+
+/// The two lead instruments of a recital, the one that opens first.
+@derive(Copy, Eq, Show)
+pub struct Pair {
+    pub first: Lead,
+    pub second: Lead,
+}
+
+/// The three pairs the ragas are dealt in, in order.
+pub fn pairs() -> Vec<Pair> {
+    let all = Vec.new<Pair>()
+    all.push(Pair { first: Lead.Flute, second: Lead.Bowl })
+    all.push(Pair { first: Lead.Flute, second: Lead.Guitar })
+    all.push(Pair { first: Lead.Bowl, second: Lead.Guitar })
+    all
+}
+
+/// The pair of these lead ids, if it is one of the three.
+pub fn pair_of_ids(first: str, second: str) -> Option<Pair> {
+    for p in pairs() {
+        if lead_id(p.first) == first && lead_id(p.second) == second {
+            return .Some(p)
+        }
+    }
+    .None
+}
+
+/// What a lead is called by the page: `bowl` is the jade bowl.
+pub fn lead_id(lead: Lead) -> str {
+    match lead {
+        .Flute => "flute",
+        .Bowl => "bowl",
+        .Guitar => "guitar",
+    }
+}
+
+/// What a lead is called here: the bowls are heard as the jalatharangam.
+pub fn lead_name(lead: Lead) -> str {
+    match lead {
+        .Flute => "flute",
+        .Bowl => "jalatharangam",
+        .Guitar => "guitar",
+    }
+}
+
+/// A whole recital of one raga: about a minute of music, `notes` in the order they start.
+pub struct Recital {
+    pub raga: Raga,
+    /// The lead instruments, the one that opens first, by name.
+    pub leads: Vec<str>,
+    /// In the order they start; `at` counts eighths from the beginning.
+    pub notes: Vec<Note>,
+    /// In eighths, with the pause after it.
+    pub length: f64,
+}
+
+/// A bowl's sound soon dies, so a long note is kept up with a roll of soft strokes.
+priv fn bowl_roll(length: f64) -> Vec<f64> {
+    let strokes = length * 2.0 - 1.0
+    let out = Vec.new<f64>()
+    let k: f64 = 1.0
+    while k < strokes {
+        out.push(0.31 + 0.24 * std.f64.sin(std.f64.PI * k / strokes))
+        k += 1.0
+    }
+    out
+}
+
+/// The degrees of one scale line, played as themselves: the last note is held, the others are even.
+priv fn scale(degrees: Vec<i64>) -> Vec<SungNote> {
+    let out = Vec.new<SungNote>()
+    let i: u64 = 0
+    while i < degrees.len() {
+        out.push(SungNote {
+            semitones: degrees[i],
+            length: if i == degrees.len() - 1 { 5.0 } else { 2.0 },
+            steady: true,
+        })
+        i += 1
+    }
+    out
+}
+
+/// Where a line that starts at `from` ends.
+priv fn line_end(line: Vec<SungNote>, from: f64) -> f64 {
+    let at = from
+    for n in line {
+        at += n.length
+    }
+    at
+}
+
+priv fn higher_of(lead: Lead) -> f64 {
+    match lead {
+        .Flute => 0.0,
+        .Bowl => 12.0,
+        .Guitar => 0.0,
+    }
+}
+
+priv fn shake_of(lead: Lead) -> f64 {
+    match lead {
+        .Flute => 0.6,
+        .Bowl => 0.0,
+        .Guitar => 0.5,
+    }
+}
+
+priv fn sound_of(lead: Lead) -> Sound {
+    match lead {
+        .Flute => Sound.Flute,
+        .Bowl => Sound.Bowl,
+        .Guitar => Sound.Guitar,
+    }
+}
+
+/// Writes one line of the tune as notes, from `from`, and says where it ends.
+priv fn lead_line(line: Vec<SungNote>, from: f64, sound: Lead) -> Vec<Note> {
+    let out = Vec.new<Note>()
+    let higher = higher_of(sound)
+    let shake = shake_of(sound)
+    let at = from
+    for i in 0..line.len() {
+        let sung = line[i]
+        let before: Option<SungNote> = if i == 0 { .None } else { .Some(line[i - 1]) }
+        let held = gamaka(sung, before, shake)
+        let made = note(
+            Layer.Moments,
+            sound_of(sound),
+            SA + 12.0 + higher + tuned(sung.semitones.to_f64()),
+            at,
+            sung.length + 0.4,
+            0.9,
+        )
+        let fresh = Note {
+            layer: made.layer,
+            sound: made.sound,
+            midi: made.midi,
+            at: made.at,
+            length: made.length,
+            gain: made.gain,
+            slide: held.slide,
+            shake: held.shake,
+            roll: if sound == Lead.Bowl && sung.length >= 3.0 { bowl_roll(sung.length) } else { Vec.new() },
+        }
+        out.push(fresh)
+        at += sung.length
+    }
+    out
+}
+
+/// About a minute of one raga: the tanpura, the scale up and down, then three phrases with the drum.
+pub fn recital(raga: Raga, seed: u64, pair: Pair) -> Recital {
+    let notes = Vec.new<Note>()
+    let first = pair.first
+    let second = pair.second
+    let talas_made = talas()
+    let carn = Carnatic { raga: raga.clone(), tala: talas_made[0].clone() }
+
+    let degrees_up = Vec.new<i64>()
+    for s in raga.up {
+        degrees_up.push(s.to_i64())
+    }
+    degrees_up.push(12)
+    let up_line_notes = scale(degrees_up)
+    for n in lead_line(up_line_notes, 8.0, first) {
+        notes.push(n.clone())
+    }
+    let at = line_end(up_line_notes, 8.0) + 1.0
+
+    let degrees_down = Vec.new<i64>()
+    degrees_down.push(12)
+    let reversed_down = Vec.new<i64>()
+    for s in raga.down {
+        reversed_down.push(s.to_i64())
+    }
+    reversed_down.reverse()
+    for d in reversed_down {
+        degrees_down.push(d)
+    }
+    let down_line_notes = scale(degrees_down)
+    for n in lead_line(down_line_notes, at, first) {
+        notes.push(n.clone())
+    }
+    at = line_end(down_line_notes, at)
+
+    let drum = std.f64.ceil((at + 2.0) / 8.0) * 8.0
+    at = drum + 16.0
+    // The phrases are heard by the second lead, then the first, then the second again.
+    let turn_order = [second, first, second]
+    let turn: u64 = 0
+    for sound in turn_order {
+        let phrase = wander(raga) { what => chance(["$seed", "$turn", "$what"]) }
+        for n in lead_line(phrase, at, sound) {
+            notes.push(n.clone())
+        }
+        at = line_end(phrase, at) + 3.0
+        turn += 1
+    }
+    let end = at + 4.0
+
+    let cycle = carn.tala.strokes.len()
+    let drum_step = drum.to_u64()
+    let step: u64 = 0
+    while step.to_f64() < end {
+        // The tanpura plays through; its pad is left out, as in the TypeScript.
+        for n in drone(carn, SA, step, day()) {
+            if n.sound == Sound.Tanpura {
+                notes.push(shifted(n, step.to_f64()))
+            }
+        }
+        // The drum leaves out its first cycle, which is why it is counted from the second.
+        if step >= drum_step && step.to_f64() < at - 2.0 {
+            for n in mridangam(carn, SA, seed, step - drum_step + cycle, day(), 0.4) {
+                notes.push(shifted(n, step.to_f64()))
+            }
+        }
+        step += 1
+    }
+    // The lead notes were written first, so a stable sort keeps them ahead of
+    // the drone and the drum at the same eighth, as JavaScript's sort did.
+    notes.sort_by { a, b => a.at.cmp(b.at) }
+
+    let leads = Vec.new<str>()
+    leads.push(lead_name(first))
+    leads.push(lead_name(second))
+    Recital { raga: raga.clone(), leads, notes, length: end + PAUSE }
+}
+
+/// The same note, an interval later.
+priv fn shifted(n: Note, step: f64) -> Note {
+    Note {
+        layer: n.layer,
+        sound: n.sound,
+        midi: n.midi,
+        at: step + n.at,
+        length: n.length,
+        gain: n.gain,
+        slide: n.slide,
+        shake: n.shake,
+        roll: n.roll.clone(),
+    }
+}
+
+/// Deals a set out in a random order, all of it before any comes again, and never one twice in a row.
+/// Each draw is given a roll from 0 up to 1 by the caller, so one counter of parts
+/// can be shared by several shuffles, exactly as the TypeScript's `random` was.
+pub struct Shuffle<T> {
+    /// The whole set, dealt over and over.
+    pub all: Vec<T>,
+    /// What is left of this round.
+    pub left: Vec<T>,
+    /// The one dealt last, which the next draw avoids until the round ends.
+    pub last: Option<T>,
+}
+
+pub fn shuffled<T: std.Clone>(move all: Vec<T>) -> Shuffle<T> {
+    Shuffle { left: all.clone(), all, last: .None }
+}
+
+/// One draw: the next item, and the shuffle to go on with.
+pub fn deal<T: std.Clone + std.Eq>(s: Shuffle<T>, rolled: f64) -> Shuffle<T> {
+    let left = s.left.clone()
+    if left.is_empty() {
+        left = s.all.clone()
+    }
+    // With only one left there is no choice that could repeat the last.
+    let open = if left.len() > 1 {
+        let kept = Vec.new<T>()
+        for x in left {
+            let differs = match s.last {
+                .Some(l) => !(x == l),
+                .None => true,
+            }
+            if differs {
+                kept.push(x.clone())
+            }
+        }
+        kept
+    } else {
+        left.clone()
+    }
+    let idx = (rolled * open.len().to_f64()).floor().to_u64()
+    let chosen = open[idx].clone()
+    // The draw comes out of this round, but stays in the set for the next one.
+    let rest = Vec.new<T>()
+    let taken = false
+    for x in left {
+        if !taken && x == chosen {
+            taken = true
+        } else {
+            rest.push(x.clone())
+        }
+    }
+    Shuffle { all: s.all.clone(), left: rest, last: .Some(chosen) }
+}

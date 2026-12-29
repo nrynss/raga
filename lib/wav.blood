@@ -1,0 +1,72 @@
+namespace raga
+
+// Writes sound as a WAV file: 16 bits a sample, and as many channels as it is given.
+
+/// One byte, as it is.
+priv fn put_byte(mut file: Vec<u8>, b: u64) {
+    file.push((b % 256).to_u8())
+}
+
+/// A little-endian 32-bit number, as the format stores them.
+priv fn put_u32(mut file: Vec<u8>, value: u64) {
+    put_byte(mut file, value)
+    put_byte(mut file, value / 256)
+    put_byte(mut file, value / 65536)
+    put_byte(mut file, value / 16777216)
+}
+
+/// A little-endian 16-bit number.
+priv fn put_u16(mut file: Vec<u8>, value: u64) {
+    put_byte(mut file, value)
+    put_byte(mut file, value / 256)
+}
+
+/// A little-endian signed 16-bit sample.
+priv fn put_i16(mut file: Vec<u8>, value: i64) {
+    // Two's complement, written as the unsigned number of the same bits.
+    let bits = if value < 0 { (value + 65536).to_u64() } else { value.to_u64() }
+    put_u16(mut file, bits)
+}
+
+/// ASCII letters, one byte each.
+priv fn put_text(mut file: Vec<u8>, letters: str) {
+    let i: u64 = 0
+    while i < letters.len() {
+        file.push(letters.byte(i))
+        i += 1
+    }
+}
+
+/// Round half toward positive infinity, as JavaScript's `Math.round` does.
+priv fn js_round(x: f64) -> f64 {
+    let lower = x.floor()
+    if x - lower >= 0.5 { lower + 1.0 } else { lower }
+}
+
+/// The channels interleaved: the first sample of each, then the second of each, and so on.
+pub fn wav_of(channels: Vec<Vec<f32>>, sample_rate: u32) -> Vec<u8> {
+    let frames = if channels.is_empty() { 0 } else { channels[0].len() }
+    let frame_bytes = channels.len() * 2
+    let file = Vec.new<u8>()
+    put_text(mut file, "RIFF")
+    put_u32(mut file, (44 + frames * frame_bytes - 8))
+    put_text(mut file, "WAVEfmt ")
+    put_u32(mut file, 16)
+    put_u16(mut file, 1)
+    put_u16(mut file, channels.len())
+    put_u32(mut file, sample_rate.to_u64())
+    put_u32(mut file, sample_rate.to_u64() * frame_bytes)
+    put_u16(mut file, frame_bytes)
+    put_u16(mut file, 16)
+    put_text(mut file, "data")
+    put_u32(mut file, (frames * frame_bytes))
+    for i in 0..frames {
+        for c in 0..channels.len() {
+            let sample = channels[c][i].to_f64()
+            // Too loud a sample is held at the loudest there is.
+            let held = std.num.min(1.0, std.num.max(-1.0, sample))
+            put_i16(mut file, js_round(held * 32767.0).to_i64())
+        }
+    }
+    file
+}

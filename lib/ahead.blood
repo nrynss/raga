@@ -1,0 +1,134 @@
+namespace raga
+
+// The ragas of `recital` written ahead: to fill a given time, or to be recorded.
+
+/// The start and end of the whole, and the last echo of each raga, are faded, in seconds.
+priv const START_FADE: f64 = 1.0
+priv const END_FADE: f64 = 3.0
+priv const PIECE_FADE: f64 = 0.5
+/// The time does not end on less than this of a new raga.
+priv const LEAST_SECONDS: f64 = 12.0
+/// What is no longer than this gets a raga long enough for all of it: every one can be.
+priv const ONE_RAGA_SECONDS: f64 = 60.0
+priv const TRIES: u64 = 500
+/// The number of samples a second the browser is asked for.
+pub const SAMPLE_RATE: u32 = 48000
+
+pub struct Piece {
+    pub recital: Recital,
+    pub seconds: f64,
+    /// Seconds it takes to come in and to go.
+    pub fade_in: f64,
+    pub fade_out: f64,
+}
+
+/// One whole recital, with its last echo faded.
+pub fn whole_piece(move made: Recital) -> Piece {
+    let seconds = made.length * STEP_SECONDS
+    Piece { recital: made, seconds, fade_in: 0.0, fade_out: PIECE_FADE }
+}
+
+/// The pairs that keep the soft guitar, as every plan wants it.
+priv fn guitar_pairs() -> Vec<Pair> {
+    let out = Vec.new<Pair>()
+    for p in pairs() {
+        if p.first == Lead.Guitar || p.second == Lead.Guitar {
+            out.push(p)
+        }
+    }
+    out
+}
+
+/// The raga with this id, if there is one.
+priv fn raga_named(want: str) -> Option<Raga> {
+    for r in ragas() {
+        if r.id == want {
+            return .Some(r.clone())
+        }
+    }
+    .None
+}
+
+/// Ragas one after another that last exactly `seconds`: first the one whose id is
+/// `music`, or one drawn by the title. `.Some("none")` gives no music. The same
+/// plan and length always get the same music.
+///
+/// One counter of chance parts is shared by every draw, as in the TypeScript:
+/// `chance("music", title, n)` in the order the draws come.
+pub fn pieces_of(title: str, music: Option<str>, seconds: f64) -> Vec<Piece> {
+    let stopping = match music {
+        .Some(want) => want == "none",
+        .None => false,
+    }
+    if stopping {
+        return Vec.new<Piece>()
+    }
+    let drawn: u64 = 0
+    let ragas_sh = shuffled(ragas())
+    let pairs_sh = shuffled(guitar_pairs())
+    let pieces = Vec.new<Piece>()
+    let left = seconds
+    while left > 0.001 {
+        // The raga of this piece.
+        let rolled = chance(["music", "$title", "$drawn"])
+        drawn += 1
+        ragas_sh = deal(ragas_sh, rolled)
+        let dealt = match ragas_sh.last.clone() {
+            .Some(r) => r,
+            .None => {
+                let all = ragas()
+                all[0].clone()
+            }
+        }
+        let chosen = dealt
+        if pieces.is_empty() {
+            match music {
+                .Some(want) => match raga_named(want) {
+                    .Some(found) => chosen = found,
+                    .None => {}
+                },
+                .None => {}
+            }
+        }
+        // The one before may come up again when the plan chose it.
+        if !pieces.is_empty() && chosen == pieces[pieces.len() - 1].recital.raga {
+            continue
+        }
+        // Which pair, and which way round.
+        let rolled = chance(["music", "$title", "$drawn"])
+        drawn += 1
+        pairs_sh = deal(pairs_sh, rolled)
+        let a = match pairs_sh.last {
+            .Some(p) => p,
+            .None => pairs()[0],
+        }
+        let swapped = chance(["music", "$title", "$drawn"])
+        drawn += 1
+        let pair = if swapped < 0.5 { a } else { Pair { first: a.second, second: a.first } }
+        // A raga long enough, but not one that would be cut off after a few seconds.
+        let tries: u64 = 0
+        let first_seed = std.f64.floor(chance(["music", "$title", "$drawn"]) * 2147483648.0).to_u64()
+        drawn += 1
+        let made = recital(chosen, first_seed, pair)
+        let whole = made.length * STEP_SECONDS
+        while left > whole && (left <= ONE_RAGA_SECONDS || left - whole < LEAST_SECONDS) {
+            tries += 1
+            if tries >= TRIES {
+                break
+            }
+            let rolled = chance(["music", "$title", "$drawn"])
+            drawn += 1
+            let seed = std.f64.floor(rolled * 2147483648.0).to_u64()
+            made = recital(chosen, seed, pair)
+            whole = made.length * STEP_SECONDS
+        }
+        pieces.push(Piece {
+            recital: made,
+            seconds: std.num.min(left, whole),
+            fade_in: if pieces.is_empty() { std.num.min(START_FADE, left / 4.0) } else { 0.0 },
+            fade_out: if left <= whole { std.num.min(END_FADE, left / 2.0) } else { PIECE_FADE },
+        })
+        left -= whole
+    }
+    pieces
+}

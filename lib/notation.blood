@@ -1,0 +1,49 @@
+namespace raga
+
+// The scales of the ragas as they are written.
+
+/// The notes above Sa by their usual names. These ragas use none of the notes
+/// that share a pitch with another name.
+priv const SWARAS: [str; 12] = ["S", "R₁", "R₂", "G₂", "G₃", "M₁", "M₂", "P", "D₁", "D₂", "N₂", "N₃"]
+
+/// The names of the notes of a line, one per semitone above Sa.
+priv fn line(notes: [u8]) -> Vec<str> {
+    let out = Vec.new<str>()
+    for n in notes {
+        out.push(SWARAS[n.to_u64()].clone())
+    }
+    out
+}
+
+/// From Sa up to the next Sa.
+pub fn up_line(notes: [u8]) -> str {
+    let words = line(notes)
+    words.push("Ṡ")
+    join_words(words)
+}
+
+/// From the next Sa down to Sa.
+pub fn down_line(notes: [u8]) -> str {
+    let words = Vec.new<str>()
+    words.push("Ṡ")
+    let rev = line(notes)
+    rev.reverse()
+    for w in rev {
+        words.push(w.clone())
+    }
+    join_words(words)
+}
+
+/// The names of notes with a single space between them.
+priv fn join_words(words: Vec<str>) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < words.len() {
+        if i > 0 {
+            out.push(" ")
+        }
+        out.push(words[i].clone())
+        i += 1
+    }
+    out
+}

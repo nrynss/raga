@@ -1,0 +1,122 @@
+namespace raga
+
+// What goes on around the tune: the tanpura, the mridangam and a flute that
+// wanders by itself. All are written one eighth at a time.
+
+pub struct Carnatic {
+    pub raga: Raga,
+    pub tala: Tala,
+}
+
+/// In steps. The four strings are plucked one after another, over and over.
+priv const TANPURA_ROUND: u64 = 8
+priv const FLUTE_EVERY: u64 = 64
+/// How far a held note swings at most, in cents each way.
+priv const WIDEST_SHAKE: f64 = 85.0
+/// Three times the same three strokes, the last ending just before the first beat comes round.
+priv const CADENCE: str = "tNTtNTtNT"
+
+/// How a note is come to and held: a slide from the one before it, and a swing.
+/// Either is 0 when there is none, as `Note` takes it.
+@derive(Copy, Show)
+pub struct Held {
+    pub slide: f64,
+    pub shake: f64,
+}
+
+pub fn gamaka(note_: SungNote, before: Option<SungNote>, amount: f64) -> Held {
+    let gap: f64 = match before {
+        .Some(b) => tuned(b.semitones.to_f64()) - tuned(note_.semitones.to_f64()),
+        .None => 0.0,
+    }
+    let slide = if amount > 0.05 && gap != 0.0 && std.f64.abs(gap) < 5.5 { gap } else { 0.0 }
+    let shake = if amount > 0.05 && !note_.steady && note_.length >= 2.0 { amount * WIDEST_SHAKE } else { 0.0 }
+    Held { slide, shake }
+}
+
+/// The tanpura and the pad under it, at this step.
+pub fn drone(carn: Carnatic, sa: f64, step: u64, scene: Scene) -> Vec<Note> {
+    let notes = Vec.new<Note>()
+    // The strings of the tanpura are plucked two steps apart; a step in the middle of one is silent.
+    if step % TANPURA_ROUND % 2 == 0 {
+        let string = (step % TANPURA_ROUND) / 2
+        let semitones: i64 = if string == 0 {
+            carn.raga.drone.to_i64() - 12
+        } else if string == 3 {
+            -12
+        } else {
+            0
+        }
+        let gain = if string == 3 { 0.8 } else { 0.65 }
+        notes.push(note(Layer.Background, Sound.Tanpura, sa + tuned(semitones.to_f64()), 0.0, 9.0, gain))
+    }
+    if step % (2 * TANPURA_ROUND) == 0 && !scene.night {
+        notes.push(note(Layer.Background, Sound.Pad, sa + tuned(12.0), 0.0, (2 * TANPURA_ROUND + 1).to_f64(), 0.35))
+        notes.push(note(Layer.Background, Sound.Pad, sa + tuned((12 + carn.raga.drone.to_i64()).to_f64()), 0.0, (2 * TANPURA_ROUND + 1).to_f64(), 0.25))
+    }
+    notes
+}
+
+/// The phrase that starts on this step, if one does: a flute that wanders up the raga and down again.
+pub fn flute(carn: Carnatic, sa: f64, seed: u64, step: u64, scene: Scene, settings: FluteSettings) -> Vec<Note> {
+    let notes = Vec.new<Note>()
+    let turn = step / FLUTE_EVERY
+    let rolls = if scene.night { 0.4 } else { 0.55 + settings.density * 0.45 }
+    if step % FLUTE_EVERY == 16 && scene.alive > 0.0 && !scene.hard && chance(["$seed", "flute", "$turn", "plays"]) < rolls {
+        let at: f64 = 0.0
+        let line = wander(carn.raga) { what => chance(["$seed", "flute", "$turn", "$what"]) }
+        for i in 0..line.len() {
+            let sung = line[i]
+            let before: Option<SungNote> = if i == 0 { .None } else { .Some(line[i - 1]) }
+            let held = gamaka(sung, before, settings.gamaka)
+            let made = note(
+                Layer.Background,
+                Sound.Flute,
+                sa + 12.0 + tuned(sung.semitones.to_f64()),
+                at,
+                sung.length + 0.4,
+                if scene.night { 0.6 } else { 0.9 },
+            )
+            made.slide = held.slide
+            made.shake = held.shake
+            notes.push(made)
+            at += sung.length
+        }
+    }
+    notes
+}
+
+pub fn mridangam(carn: Carnatic, sa: f64, seed: u64, step: u64, scene: Scene, density: f64) -> Vec<Note> {
+    let strokes = carn.tala.strokes
+    let cycle = strokes.len()
+    let at = step % cycle
+    let round = step / cycle
+    let notes = Vec.new<Note>()
+    // The drum leaves out its first cycle.
+    if round == 0 {
+        return notes
+    }
+    let cadence: i64 = -1
+    if round % 4 == 3 && cycle >= 12 && !scene.night {
+        cadence = at.to_i64() - (cycle.to_i64() - CADENCE.len().to_i64())
+    }
+    let stroke: u8 = if cadence >= 0 { CADENCE.byte(cadence.to_u64()) } else { strokes.byte(at) }
+    let loud = if at == 0 { 1.0 } else { 0.72 }
+    if stroke == 'B' || stroke == 'T' {
+        notes.push(note(Layer.Beats, Sound.Thom, sa - 12.0, 0.0, 1.0, loud))
+    }
+    if stroke == 'B' || stroke == 'N' {
+        notes.push(note(Layer.Beats, Sound.Nam, sa + 12.0, 0.0, 1.0, (if scene.night { 0.5 } else { 0.8 }) * loud))
+    }
+    if scene.night {
+        return notes
+    }
+    if stroke == 't' {
+        notes.push(note(Layer.Beats, Sound.Tap, 74.0, 0.0, 1.0, 0.5))
+    }
+    // Quick dry strokes fill the gaps when more is going on.
+    if !scene.hard && cadence < 0 && chance(["$seed", "quick", "$step"]) < density * 0.5 {
+        notes.push(note(Layer.Beats, Sound.Tap, 78.0, 0.5, 1.0, 0.28))
+    }
+    notes
+}

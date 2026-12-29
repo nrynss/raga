@@ -1,0 +1,366 @@
+namespace raga
+
+// The tests of the ragas, the tanpura, the flute and the mridangam, and the
+// scales as the README writes them. Ported from `test/raga.test.ts` and
+// `test/motifs.ts`.
+
+/// Tunes to sing in the tests, drawn as Kindread drew those of its creatures.
+pub fn motif_of(seed: u64, id: str) -> Vec<MotifNote> {
+    let count = 3 + (chance(["$seed", "$id", "count"]) * 3.0).to_u64()
+    let notes = Vec.new<MotifNote>()
+    let degree0 = pick([0, 2, 4], ["$seed", "$id", "start"])
+    let degree = degree0
+    let i: u64 = 0
+    while i < count {
+        if i > 0 {
+            let leap = pick([-2, -1, 1, 2, 2, 3], ["$seed", "$id", "leap", "$i"])
+            degree = if degree + leap > 7 || degree + leap < -3 { degree - leap } else { degree + leap }
+        }
+        let length = pick([1, 1, 2, 2, 3], ["$seed", "$id", "length", "$i"])
+        notes.push(MotifNote { degree, length })
+        i += 1
+    }
+    // The last note is moved to the resting degree nearest it, and held.
+    let last = notes[count - 1]
+    let octave = floor_div(last.degree, 7) * 7
+    let options = Vec.new<i64>()
+    for d in [0i64, 2, 4, 7] {
+        options.push(octave + d)
+    }
+    options.sort_by { a, b => by_distance(a, b, last.degree) }
+    let out = Vec.new<MotifNote>()
+    let k: u64 = 0
+    while k < count - 1 {
+        out.push(notes[k])
+        k += 1
+    }
+    out.push(MotifNote { degree: options[0], length: std.num.max(3, last.length) })
+    out
+}
+
+/// One draw from a fixed list, as Kindread's `pick` did it.
+priv fn pick(from: [i64], parts: [str]) -> i64 {
+    from[(chance(parts) * from.len().to_f64()).to_u64()]
+}
+
+priv fn abs_f(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
+
+/// Which semitone class this is, from 0 to 11.
+priv fn within(x: i64) -> u8 {
+    ((x % 12 + 12) % 12).to_u8()
+}
+
+/// The same, for a pitch that need not be whole, as JavaScript computes it.
+priv fn within_f(x: f64) -> f64 {
+    ((x % 12.0) + 12.0) % 12.0
+}
+
+/// Every step of a phrase follows the raga: up only by the arohana, down only by the avarohana.
+priv fn follows(raga: Raga, line: Vec<i64>) {
+    let i: u64 = 0
+    while i < line.len() {
+        let n = line[i]
+        if i > 0 {
+            let before = line[i - 1]
+            if n != before {
+                // Up only by the arohana, down only by the avarohana.
+                if n > before {
+                    assert raga.up.contains(within(n))
+                } else {
+                    assert raga.down.contains(within(n))
+                }
+            }
+        }
+        i += 1
+    }
+}
+
+/// The size of a set of any values, as `new Set(...).size`.
+priv fn kinds<T: std.Eq + std.Clone>(xs: Vec<T>) -> u64 {
+    let seen = Vec.new<T>()
+    for x in xs {
+        if !seen.contains(x) {
+            seen.push(x.clone())
+        }
+    }
+    seen.len()
+}
+
+priv fn semitones(line: Vec<SungNote>) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for n in line {
+        out.push(n.semitones)
+    }
+    out
+}
+
+/// The first raga, for the tests that only want a raga to hand.
+priv fn first_raga() -> Raga {
+    let all = ragas()
+    all[0].clone()
+}
+
+/// The raga with this id, or the first one if there is none.
+priv fn raga_or_first(id: str) -> Raga {
+    match raga_by_id(id) {
+        .Some(r) => r,
+        .None => first_raga(),
+    }
+}
+
+/// How much the wandering flute plays over 640 steps of a scene.
+priv fn flutes_over(carn: Carnatic, sa: f64, settings: FluteSettings, scene: Scene) -> u64 {
+    let made: u64 = 0
+    for step in 0..640 {
+        made += flute(carn, sa, 3, step, scene, settings).len()
+    }
+    made
+}
+
+/// Every stroke the drum plays over 160 steps of a scene.
+priv fn drum_sounds(carn: Carnatic, sa: f64, scene: Scene) -> Vec<Sound> {
+    let all = Vec.new<Sound>()
+    for step in 0..160 {
+        for n in mridangam(carn, sa, 3, step, scene, 0.5) {
+            all.push(n.sound)
+        }
+    }
+    all
+}
+
+test "resting notes are in the raga both ways, and so is the drone's" {
+    for raga in ragas() {
+        for n in [raga.rests.low, raga.rests.mid, raga.rests.high, raga.drone] {
+            assert raga.up.contains(n) && raga.down.contains(n)
+        }
+    }
+}
+
+test "a tune rises by the arohana, falls by the avarohana, and ends on a resting note" {
+    for raga in ragas() {
+        for seed in 0..60 {
+            for id in ["a", "b", "c"] {
+                let motif = motif_of(seed, id)
+                let line = semitones(sing(raga, motif))
+                follows(raga, line)
+                if line.len() >= 4 {
+                    assert distinct(line) > 2
+                }
+                let rising = semitones(climb(raga, motif))
+                let i: u64 = 0
+                while i < rising.len() {
+                    if i > 0 {
+                        assert rising[i] > rising[i - 1]
+                    }
+                    i += 1
+                }
+                follows(raga, rising)
+                let last = line[line.len() - 1]
+                let rests = raga.rests
+                assert rests.low == within(last) || rests.mid == within(last) || rests.high == within(last)
+                for n in line {
+                    assert n >= -8 && n <= 19
+                }
+            }
+            let phrase = wander(raga) { what => chance(["$seed", "$what"]) }
+            follows(raga, semitones(phrase))
+            let made = phrase
+            assert made.len() < 30
+        }
+    }
+}
+
+test "Sa and Pa are never shaken, and are tuned pure" {
+    for raga in ragas() {
+        let phrase = wander(raga) { what => chance(["5", "$what"]) }
+        for n in phrase {
+            let w = within(n.semitones)
+            if w == 0 || w == 7 {
+                assert n.steady
+            }
+        }
+    }
+    let pa = std.f64.pow(2.0, tuned(7.0) / 12.0)
+    assert abs_f(pa - 1.5) < 0.0000005
+    assert abs_f(tuned(-12.0) + 12.0) < 0.0000005
+}
+
+test "a tune can rest on Sa, the raga's other two resting notes and the next Sa" {
+    for raga in ragas() {
+        let rests = raga.rests
+        assert rest_at(raga, 0) == rests.low.to_i64()
+        assert rest_at(raga, 2) == rests.mid.to_i64()
+        assert rest_at(raga, 4) == rests.high.to_i64()
+        assert rest_at(raga, 7) == 12
+    }
+}
+
+test "the scales are written by their usual names" {
+    let abheri = raga_or_first("abheri")
+    let charukesi = raga_or_first("charukesi")
+    assert up_line(abheri.up) == "S G₂ M₁ P N₂ Ṡ"
+    assert down_line(abheri.down) == "Ṡ N₂ D₂ P M₁ G₂ R₂ S"
+    assert up_line(charukesi.up) == "S R₂ G₃ M₁ P D₁ N₂ Ṡ"
+}
+
+/// The first of these files that exists, read as text.
+priv fn read_any(paths: [str]) -> str needs { std.sys.Fs } fails { std.Malformed } {
+    let found = false
+    let text = ""
+    for p in paths {
+        let there = std.sys.Fs.exists(p) catch { std.sys.IoError { .. } => false }
+        if there && !found {
+            let bytes = std.sys.Fs.read_regular_bounded(p, 4000000) catch { std.sys.IoError { .. } => std.bytes.Bytes.new() }
+            if !bytes.is_empty() {
+                text = bytes.to_str()?
+                found = true
+            }
+        }
+    }
+    text
+}
+
+test "the readme lists every raga with its scales, and every tala" {
+    provide { std.sys.Host } {
+        let readme = read_any(["../README.md", "README.md", "../../README.md"])?
+        assert !readme.is_empty()
+        for raga in ragas() {
+            let name = raga.name
+            let up = up_line(raga.up)
+            let down = down_line(raga.down)
+            let row = "| $name | $up | $down |"
+            assert std.text.contains(readme, row)
+        }
+        for tala in talas() {
+            let name = tala.name
+            let strokes = tala.strokes
+            let len = strokes.len()
+            let row = "| $name | $len | `$strokes` |"
+            assert std.text.contains(readme, row)
+        }
+    }
+}
+
+test "the drone and the flute keep to the raga" {
+    let day = Scene { night: false, hard: false, alive: 12.0 }
+    let full = FluteSettings { density: 1.0, gamaka: 0.6 }
+    let sa: f64 = 48.0
+    for raga in ragas() {
+        let carn = Carnatic { raga: raga.clone(), tala: talas()[0].clone() }
+        // Every pitch class the raga allows, tuned.
+        let union = Vec.new<u8>()
+        for s in raga.up {
+            if !union.contains(s) {
+                union.push(s)
+            }
+        }
+        for s in raga.down {
+            if !union.contains(s) {
+                union.push(s)
+            }
+        }
+        let allowed = Vec.new<f64>()
+        for s in union {
+            allowed.push(tuned(s.to_f64()))
+        }
+        let sounds = Vec.new<Sound>()
+        for step in 0..256 {
+            for n in drone(carn, sa, step, day) {
+                sounds.push(n.sound)
+                let above = within_f(n.midi - sa)
+                assert near_any(allowed, above)
+            }
+            for n in flute(carn, sa, 3, step, day, full) {
+                sounds.push(n.sound)
+                let above = within_f(n.midi - sa)
+                assert near_any(allowed, above)
+            }
+        }
+        assert kinds(sounds) == 3
+        assert sounds.contains(Sound.Tanpura)
+        assert sounds.contains(Sound.Pad)
+        assert sounds.contains(Sound.Flute)
+    }
+}
+
+/// Whether any of these tuned pitches is this one, up to a rounding apart.
+priv fn near_any(allowed: Vec<f64>, above: f64) -> bool {
+    let keeps = false
+    for a in allowed {
+        let d = abs_f(a - above)
+        if std.num.min(d, 12.0 - d) < 0.000001 {
+            keeps = true
+        }
+    }
+    keeps
+}
+
+test "a slide starts from the note that was heard before it" {
+    let day = Scene { night: false, hard: false, alive: 12.0 }
+    let full = FluteSettings { density: 1.0, gamaka: 0.6 }
+    let sa: f64 = 48.0
+    let slides: u64 = 0
+    for raga in ragas() {
+        let carn = Carnatic { raga: raga.clone(), tala: talas()[0].clone() }
+        for seed in 0..60 {
+            let line = flute(carn, sa, seed, 16, day, full)
+            let i: u64 = 0
+            while i < line.len() {
+                if line[i].slide != 0.0 {
+                    assert i > 0
+                    slides += 1
+                    let gap = line[i].midi + line[i].slide - line[i - 1].midi
+                    assert abs_f(gap) < 0.0000005
+                }
+                i += 1
+            }
+        }
+    }
+    assert slides > 1000
+}
+
+test "the flute rests in troubled times and when there is nobody to play for" {
+    let full = FluteSettings { density: 1.0, gamaka: 0.6 }
+    let sa: f64 = 48.0
+    let carn = Carnatic { raga: first_raga(), tala: talas()[0].clone() }
+    let day = Scene { night: false, hard: false, alive: 12.0 }
+    assert flutes_over(carn, sa, full, day) > 0
+    assert flutes_over(carn, sa, full, Scene { night: false, hard: true, alive: 12.0 }) == 0
+    assert flutes_over(carn, sa, full, Scene { night: false, hard: false, alive: 0.0 }) == 0
+}
+
+test "the first beat of every cycle but the first is struck, in each tala" {
+    let day = Scene { night: false, hard: false, alive: 12.0 }
+    let sa: f64 = 48.0
+    for tala in talas() {
+        let carn = Carnatic { raga: first_raga(), tala: tala.clone() }
+        let cycle = tala.strokes.len()
+        // The drum leaves out its first cycle.
+        for step in 0..cycle {
+            assert mridangam(carn, sa, 3, step, day, 0.5).is_empty()
+        }
+        let i = cycle
+        while i < cycle * 8 {
+            let struck = Vec.new<Sound>()
+            for n in mridangam(carn, sa, 3, i, day, 0.5) {
+                struck.push(n.sound)
+            }
+            assert struck.contains(Sound.Thom)
+            assert struck.contains(Sound.Nam)
+            i += cycle
+        }
+    }
+}
+
+test "the drum is thinner at night" {
+    let full_day = Scene { night: false, hard: false, alive: 12.0 }
+    let night = Scene { night: true, hard: false, alive: 12.0 }
+    let sa: f64 = 48.0
+    let carn = Carnatic { raga: first_raga(), tala: talas()[0].clone() }
+    let quiet = drum_sounds(carn, sa, night)
+    assert quiet.len() > 0
+    assert !quiet.contains(Sound.Tap)
+    assert drum_sounds(carn, sa, full_day).len() > quiet.len() * 3 / 2
+}
