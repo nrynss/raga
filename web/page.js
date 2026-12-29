@@ -587,7 +587,10 @@ function nextPiece() {
   if (!wasm || !currentSpec) return;
   clearTimeout(switchTimer);
   switchTimer = 0;
-  if (!nextSpec) planNext();
+  if (!nextSpec || keyOf(nextSpec) === keyOf(currentSpec)) planNext();
+  const sameRaga = nextSpec.raga === currentSpec.raga;
+  const samePair = nextSpec.a === currentSpec.a && nextSpec.b === currentSpec.b;
+  if (sameRaga && samePair) notice("Next piece");
   presentPiece(nextSpec);
 }
 
@@ -1565,10 +1568,11 @@ async function boot() {
 
   const initial = findInitialSpec();
   if (initial) {
-    autoRaga = false;
-    autoPair = false;
-    pinnedRaga = initial.raga;
-    pinnedPair = pairIndexFor(initial);
+    // Open the linked piece once, then let Auto tune and Auto leads carry on.
+    autoRaga = true;
+    autoPair = true;
+    pinnedRaga = null;
+    pinnedPair = null;
     presentPiece(initial);
   } else {
     autoRaga = true;
