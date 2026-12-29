@@ -1,0 +1,166 @@
+namespace raga.render
+
+// Tests for the finished piece: that the echo convolves exactly (a response
+// of one sample passes the sound through, a delayed one delays it, a tap
+// past the first block lands one block on), that the fade is where it should
+// be, and that a render is the right length, deterministic and never clips.
+
+priv fn expected_scale(sum: f64, count: f64, sample_rate: f64) -> f64 {
+    let power = std.f64.sqrt(sum / count)
+    if !(power >= 0.000125) {
+        power = 0.000125
+    }
+    (1.0 / power) * 0.00125 * (44100.0 / sample_rate)
+}
+
+priv fn impulse(frames: u64) -> Vec<f32> {
+    let input: Vec<f32> = []
+    let i: u64 = 0
+    while i < 2u64 * frames {
+        input.push(0.0f32)
+        i += 1
+    }
+    input[0] = 0.5f32
+    input[1] = -0.25f32
+    input
+}
+
+test "the sample rate is the page's" {
+    assert SAMPLE_RATE == 48000u32
+}
+
+test "a response one sample long passes the sound through, scaled" {
+    // Both channels a single 1.0: power is 1, so the spec's scale is
+    // 0.00125 * 44100 / 48000.
+    let ir: [f32] = [1.0f32, 1.0f32]
+    let e = echo_new(ir, 48000.0)
+    let input = impulse(8u64)
+    let wet = e.run(input)
+    let scale = expected_scale(2.0, 2.0, 48000.0)
+    assert wet.len() == 16u64
+    assert std.f64.abs(wet[0].to_f64() - 0.5 * scale) < 0.000001
+    assert std.f64.abs(wet[1].to_f64() - -0.25 * scale) < 0.000001
+    let i: u64 = 2u64
+    while i < wet.len() {
+        assert std.f64.abs(wet[i].to_f64()) < 0.000001
+        i += 1
+    }
+}
+
+test "a response delayed by three samples delays the echo" {
+    // h = [0, 0, 0, 1] on both channels: frames 0..3 interleaved, so the
+    // ones sit at indices 6 and 7. Sum 2 over 8 values, power 0.5.
+    let ir: [f32] = [0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32, 1.0f32]
+    let e = echo_new(ir, 48000.0)
+    let input = impulse(16u64)
+    let wet = e.run(input)
+    let scale = expected_scale(2.0, 8.0, 48000.0)
+    assert std.f64.abs(wet[6u64].to_f64() - 0.5 * scale) < 0.000001
+    assert std.f64.abs(wet[7u64].to_f64() - -0.25 * scale) < 0.000001
+    assert std.f64.abs(wet[0u64].to_f64()) < 0.000001
+}
+
+test "a tap past the first block lands one block on" {
+    // The response is silent for a whole block, then a single 1.0: the tap
+    // belongs to the second block of the response.
+    let ir: Vec<f32> = []
+    let i: u64 = 0
+    while i < 2u64 * (BLOCK + 1u64) {
+        ir.push(0.0f32)
+        i += 1
+    }
+    ir[2u64 * BLOCK] = 1.0f32
+    ir[2u64 * BLOCK + 1u64] = 1.0f32
+    let e = echo_new(ir, 48000.0)
+    let input = impulse(BLOCK + 8u64)
+    let wet = e.run(input)
+    let count = 2.0 * (BLOCK + 1u64).to_f64()
+    let scale = expected_scale(2.0, count, 48000.0)
+    // The impulse sits at frame 0; the tap is one block further on.
+    assert std.f64.abs(wet[2u64 * BLOCK].to_f64() - 0.5 * scale) < 0.000001
+    assert std.f64.abs(wet[2u64 * BLOCK + 1u64].to_f64() - -0.25 * scale) < 0.000001
+    // Nothing comes through the silent first block.
+    assert std.f64.abs(wet[0u64].to_f64()) < 0.000001
+    assert std.f64.abs(wet[10u64].to_f64()) < 0.000001
+}
+
+test "the fade is up at the start, level through the middle, down at the end" {
+    assert fade_at(0.0, 5.0, 1.0, 1.0) == 0.0
+    assert fade_at(0.5, 5.0, 1.0, 1.0) == 0.5
+    assert fade_at(1.0, 5.0, 1.0, 1.0) == 1.0
+    assert fade_at(3.0, 5.0, 1.0, 1.0) == 1.0
+    assert fade_at(4.5, 5.0, 1.0, 1.0) == 0.5
+    assert fade_at(5.0, 5.0, 1.0, 1.0) == 0.0
+    // No fade in: level from the first sample. No fade out: never dimmed
+    // inside the piece.
+    assert fade_at(0.0, 5.0, 0.0, 1.0) == 1.0
+    assert fade_at(0.0, 5.0, 0.0, 0.0) == 1.0
+    assert fade_at(4.9, 5.0, 0.0, 0.0) == 1.0
+}
+
+test "a rendered piece is the right length, silent at the edges and never clips" {
+    let flute = raga.note(raga.Layer.Moments, raga.Sound.Flute, 62.0, 2.0, 4.0, 1.0)
+    let notes = [flute]
+    let out = render(notes, 1.5, 0.4, 0.4, 48000u32)
+    // round(1.5 * 48000) frames of stereo.
+    assert out.len() == 144000u64
+    // The fade is exactly zero at the first frame.
+    assert out[0u64] == 0.0f32
+    assert out[1u64] == 0.0f32
+    // The note (at 0.74s with human jitter) and its echo make sound.
+    let loud = 0.0
+    let i: u64 = 0u64
+    while i < out.len() {
+        let v = std.f64.abs(out[i].to_f64())
+        // The limiter and the rounding shaper keep everything inside 1.
+        assert v <= 1.0
+        loud += v
+        i += 1
+    }
+    assert loud > 0.001
+}
+
+test "the same notes render the same samples" {
+    let thom = raga.note(raga.Layer.Beats, raga.Sound.Thom, 40.0, 0.0, 1.0, 1.0)
+    let tanpura = raga.note(raga.Layer.Background, raga.Sound.Tanpura, 50.0, 1.0, 3.0, 1.0)
+    let notes = [thom, tanpura]
+    let first = render(notes, 1.2, 0.0, 0.2, 48000u32)
+    let again = render(notes, 1.2, 0.0, 0.2, 48000u32)
+    assert first.len() == again.len()
+    let i: u64 = 0u64
+    while i < first.len() {
+        assert first[i] == again[i]
+        i += 1
+    }
+}
+test "sixty seconds of a full piece renders to the right shape" {
+    // One note from every layer, spread over the minute — the piece the
+    // whole pipeline exists for.
+    let pad = raga.note(raga.Layer.Moments, raga.Sound.Pad, 48.0, 0.0, 40.0, 1.0)
+    let tanpura = raga.note(raga.Layer.Background, raga.Sound.Tanpura, 50.0, 0.0, 58.0, 1.0)
+    let thom = raga.note(raga.Layer.Beats, raga.Sound.Thom, 40.0, 4.0, 1.0, 1.0)
+    let nam = raga.note(raga.Layer.Beats, raga.Sound.Nam, 45.0, 8.5, 1.0, 1.0)
+    let flute = raga.note(raga.Layer.Moments, raga.Sound.Flute, 62.0, 12.0, 6.0, 1.0)
+    let guitar = raga.note(raga.Layer.Moments, raga.Sound.Guitar, 55.0, 20.0, 3.0, 1.0)
+    let bowl = raga.note(raga.Layer.Moments, raga.Sound.Bowl, 67.0, 30.0, 8.0, 1.0)
+    let notes = [pad, tanpura, thom, nam, flute, guitar, bowl]
+    let out = render(notes, 60.0, 1.5, 2.0, 48000u32)
+    // 60 seconds of stereo, as the page would have recorded it.
+    assert out.len() == 5760000u64
+    // The fade pulls the very first frame to silence.
+    assert out[0u64] == 0.0f32
+    assert out[1u64] == 0.0f32
+    // Nothing clips, anywhere in the minute.
+    let peak = 0.0
+    let i: u64 = 0u64
+    while i < out.len() {
+        let v = std.f64.abs(out[i].to_f64())
+        assert v <= 1.0
+        if v > peak {
+            peak = v
+        }
+        i += 1
+    }
+    // The middle of the piece is well and truly sounding.
+    assert peak > 0.05
+}

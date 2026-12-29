@@ -1,0 +1,279 @@
+namespace raga.dsp
+
+// Parity and behaviour tests for the DSP. The noise values are measured from
+// the TypeScript's `noise()` run under Node, and must match bit for bit.
+
+test "noise matches the TypeScript xorshift" {
+    // First eight samples of channel 0, from src/synth.ts `noise()`.
+    let expected0: [f64] = [0.6331870672293007, -0.24858602974563837, 0.9666003258898854, 0.011830414179712534, -0.20155559526756406, -0.050481532234698534, -0.5457408651709557, -0.02356174634769559]
+    let x = noise_seed(0u32)
+    let i = 0u64
+    while i < 8u64 {
+        x = noise_step(x)
+        assert noise_value(x) == expected0[i]
+        i += 1
+    }
+    // First four samples of channel 1, from its own seed.
+    let expected1: [f64] = [-0.42604337958619, -0.6338122696615756, 0.8113485318608582, -0.4439355842769146]
+    let y = noise_seed(1u32)
+    let j = 0u64
+    while j < 4u64 {
+        y = noise_step(y)
+        assert noise_value(y) == expected1[j]
+        j += 1
+    }
+    assert noise_seed(0u32) == 0x9e3779b9u32
+    assert noise_seed(1u32) == 0x9e3779b9u32 + 7919u32
+}
+
+test "a noise buffer is as long as it says" {
+    let air = air_buffer(0.001, 48000.0)
+    // floor(0.001 * 48000) = 48 frames, two channels each.
+    assert air.len() == 96u64
+    // Its first sample is the first step of channel 0, rounded to the f32 a
+    // Web Audio buffer holds.
+    let first = noise_value(noise_step(noise_seed(0u32)))
+    assert air[0u64] == first.to_f32()
+    assert std.f64.abs(air[0u64].to_f64() - first) < 0.0000001
+    let echo = echo_buffer(0.001, 48000.0)
+    assert echo.len() == 96u64
+    // The swell multiplies the noise, so it is no louder than the raw step.
+    assert std.f64.abs(echo[0u64].to_f64()) <= std.f64.abs(first)
+}
+
+test "js_number reads as JavaScript String(n)" {
+    assert js_number(60.0) == "60"
+    assert js_number(0.5) == "0.5"
+    assert js_number(61.296011) == "61.296011"
+    assert js_number(7.0) == "7"
+    assert js_number(-3.5) == "-3.5"
+    // A whole number keeps no tail: the chance parts must join as in TypeScript.
+    assert "pan|flute|${js_number(61.296011)}" == "pan|flute|61.296011"
+}
+
+test "hertz is the equal-tempered pitch" {
+    assert hertz(69.0) == 440.0
+    assert hertz(81.0) == 880.0
+    assert hertz(57.0) == 220.0
+    // Middle C, as the TypeScript's formula gives it.
+    let c4 = hertz(60.0)
+    assert std.f64.abs(c4 - 261.6255653005987) < 0.000000001
+}
+
+test "pan follows the Web Audio formula" {
+    // Mono at centre: both gains are cos(pi/4).
+    let (ml, mr) = pan_mono(0.0, 1.0)
+    assert std.f64.abs(ml - 0.7071067811865476) < 0.0000000001
+    assert std.f64.abs(mr - 0.7071067811865476) < 0.0000000001
+    // Mono hard left: all in the left channel.
+    let (ll, lr) = pan_mono(-1.0, 1.0)
+    assert ll == 1.0
+    assert lr == 0.0
+    // Stereo at centre passes through untouched.
+    let (cl, cr) = pan_stereo(0.0, 0.25, -0.5)
+    // cos(pi/2) is a hair above zero in floating point, as the browser's own
+    // formula gives it, so the pass-through holds to a whisker.
+    assert std.f64.abs(cl - 0.25) < 0.0000000001
+    assert cr == -0.5
+    // Stereo hard left: the right channel moves entirely left.
+    let (sl, sr) = pan_stereo(-1.0, 0.25, -0.5)
+    assert std.f64.abs(sl - (-0.25)) < 0.0000000001
+    assert sr == 0.0
+    // Out-of-range pans are clamped as the spec clamps them.
+    let (ol, orr) = pan_mono(2.0, 1.0)
+    assert std.f64.abs(ol) < 0.0000000001
+    assert orr == 1.0
+}
+
+test "the rounding curve never lets a sample clip" {
+    let curve = rounded_curve()
+    assert curve.len() == 2049u64
+    // Inside 0.8 it is the identity...
+    assert shape(curve, 0.5) == 0.5
+    assert shape(curve, -0.75) == -0.75
+    // ...and past it, the ends round off below 1.
+    let top = shape(curve, 1.0)
+    let bottom = shape(curve, -1.0)
+    assert top < 1.0
+    assert bottom > -1.0
+    assert std.f64.abs(top - (0.8 + 0.2 * std.f64.tanh(1.0))) < 0.0000000001
+    // The curve stays inside [-1, 1] everywhere it is asked.
+    let i = 0
+    while i < 2049u64 {
+        let x = i.to_f64() / 1024.0 - 1.0
+        let y = shape(curve, x)
+        assert y <= 1.0 && y >= -1.0
+        i += 1
+    }
+}
+
+test "the faster curve turns a bend into a speed" {
+    let curve = faster_curve()
+    assert curve.len() == 2049u64
+    assert shape(curve, 0.0) == 0.0
+    assert std.f64.abs(shape(curve, 1.0) - 1.0) < 0.0000000001
+    assert std.f64.abs(shape(curve, -1.0) - -0.5) < 0.0000000001
+    // A semitone up: an eighth of an octave plays 2^(1/12) times faster.
+    let eighth = shape(curve, 1.0 / 12.0)
+    assert std.f64.abs((1.0 + eighth) - std.f64.pow(2.0, 1.0 / 12.0)) < 0.000001
+    // Between points it interpolates, and only grows.
+    let last = shape(curve, -1.0)
+    let i = 1u64
+    while i < 2049u64 {
+        let y = shape(curve, i.to_f64() / 1024.0 - 1.0)
+        assert y >= last
+        last = y
+        i += 1
+    }
+}
+
+test "automation ramps and decays as Web Audio does" {
+    // A rise, a hold and a fall: an envelope's shape.
+    let env = autom(0.0)
+    env.hold(0.0, 0.0)
+    env.linear(1.0, 10.0)
+    env.hold(2.0, 10.0)
+    env.exponential(3.0, 0.01)
+    assert env.at(-1.0) == 0.0
+    assert env.at(0.5) == 5.0
+    assert env.at(1.5) == 10.0
+    assert std.f64.abs(env.at(2.5) - std.f64.sqrt(10.0 * 0.01)) < 0.0000000001
+    assert env.at(4.0) == 0.01
+    // An exponential ramp from a set value: 4 * (16/4)^0.5 = 8.
+    let ramp = autom(99.0)
+    ramp.hold(0.0, 4.0)
+    ramp.exponential(1.0, 16.0)
+    assert ramp.at(0.0) == 4.0
+    assert std.f64.abs(ramp.at(0.5) - 8.0) < 0.0000000001
+    assert ramp.at(1.0) == 16.0
+    assert ramp.at(2.0) == 16.0
+    // A target decays with its time constant: at one tau it has closed
+    // 1 - 1/e of the way.
+    let target = autom(0.0)
+    target.target(0.0, 1.0, 1.0)
+    let at_one = target.at(1.0)
+    assert std.f64.abs(at_one - 0.6321205588285577) < 0.0000000001
+    // A target followed by a ramp replaces the target, continuously.
+    let mixed = autom(0.0)
+    mixed.hold(0.0, 1.0)
+    mixed.target(1.0, 0.0, 0.5)
+    mixed.linear(3.0, 5.0)
+    // The ramp spans back to the target's own time, where the value was 1
+    // (a ramp takes the span from the event before it, spec §1.6.2), so at
+    // one quarter of [1, 3] it stands at 1 + (5 - 1) * 0.25.
+    assert mixed.at(1.5) == 2.0
+    // It reaches its value at its own time and holds it.
+    assert mixed.at(3.0) == 5.0
+}
+
+test "biquads pass and stop what they should" {
+    // A lowpass sends steady current through untouched.
+    let lp = biquad(lowpass(48000.0, 1000.0, 0.0))
+    let out = 0.0
+    let i = 0
+    while i < 48000u64 {
+        out = lp.push(1.0)
+        i += 1
+    }
+    assert std.f64.abs(out - 1.0) < 0.001
+    // A highpass stops steady current.
+    let hp = biquad(highpass(48000.0, 32.0, 0.5))
+    let i = 0
+    while i < 48000u64 {
+        out = hp.push(1.0)
+        i += 1
+    }
+    assert std.f64.abs(out) < 0.001
+    // A bandpass at its centre lets the tone through at unity.
+    let f = 1000.0
+    let bp = biquad(bandpass(48000.0, f, 0.8))
+    let peak = 0.0
+    let i = 0u64
+    while i < 48000u64 {
+        let x = std.f64.sin(std.f64.TAU * f * i.to_f64() / 48000.0)
+        let y = bp.push(x)
+        if i > 47900u64 {
+            peak = std.f64.max(peak, std.f64.abs(y))
+        }
+        i += 1
+    }
+    assert peak > 0.9 && peak < 1.1
+}
+
+test "the limiter holds a loud pile-up down and leaves the rest alone" {
+    // One second of a hard-clipping signal at unity.
+    let loud: Vec<f32> = []
+    let i = 0u64
+    while i < 48000u64 {
+        loud.push(1.0f32)
+        i += 1
+    }
+    limit(mut loud, 48000.0)
+    // The look-ahead delays everything by 288 samples...
+    assert loud[0u64] == 0.0f32
+    assert loud[287u64] == 0.0f32
+    // ...and the settled gain is the curve's: -8 dB with ratio 12 over 0 dB
+    // gives -8 + 8/12 dB, about 0.43 in linear units.
+    let settled = loud[47999u64].to_f64()
+    assert settled < 0.45 && settled > 0.41
+    // A quiet signal comes through, delayed but whole.
+    let quiet: Vec<f32> = []
+    let i = 0u64
+    while i < 96000u64 {
+        quiet.push(0.1f32)
+        i += 1
+    }
+    limit(mut quiet, 48000.0)
+    let late = quiet[95999u64].to_f64()
+    assert std.f64.abs(late - 0.1) < 0.001
+    // Shorter than the look-ahead: all of it is still the empty delay line.
+    let tiny: Vec<f32> = []
+    tiny.push(1.0f32)
+    tiny.push(-1.0f32)
+    limit(mut tiny, 48000.0)
+    assert tiny[0u64] == 0.0f32
+    assert tiny[1u64] == 0.0f32
+}
+
+test "oscillators start at zero and stay in range" {
+    // A 480 Hz sine at 48 kHz: one cycle in 100 samples, starting at 0.
+    let sine = osc()
+    assert sine.sine(480.0, 48000.0) == 0.0
+    let peak = 0.0
+    let sum = 0.0
+    let i = 1u64
+    while i < 48000u64 {
+        let v = sine.sine(480.0, 48000.0)
+        peak = std.f64.max(peak, std.f64.abs(v))
+        sum += v
+        i += 1
+    }
+    assert peak > 0.999 && peak <= 1.0
+    assert std.f64.abs(sum / 48000.0) < 0.001
+    // The saw is odd through zero, so it starts at 0 and stays inside ±1.
+    let saw = osc()
+    assert saw.saw(480.0, 48000.0) == 0.0
+    let i = 1u64
+    while i < 48000u64 {
+        let v = saw.saw(480.0, 48000.0)
+        assert v <= 1.0 && v >= -1.0
+        i += 1
+    }
+    // The triangle integrates up to 1 at the quarter cycle and back.
+    let tri = osc()
+    assert tri.triangle(480.0, 48000.0) == 0.0
+    let at_quarter = 0.0
+    let peak = 0.0
+    let i = 1u64
+    while i < 48000u64 {
+        let v = tri.triangle(480.0, 48000.0)
+        if i == 25u64 {
+            at_quarter = v
+        }
+        peak = std.f64.max(peak, v)
+        assert v <= 1.0 && v >= -1.0
+        i += 1
+    }
+    assert std.f64.abs(at_quarter - 1.0) < 0.01
+    assert peak > 0.99 && peak <= 1.0
+}

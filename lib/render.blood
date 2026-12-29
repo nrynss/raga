@@ -1,0 +1,414 @@
+namespace raga.render
+
+// Turning notes into a finished piece: the whole graph the TypeScript's
+// `writePiece` built, worked out sample by sample. The notes go in, raw
+// interleaved stereo comes out — the limiter, the rounding shaper and the
+// fade at the edges, in that order.
+
+/// The rate everything is rendered at, as the page's contexts were.
+pub const SAMPLE_RATE: u32 = 48000
+
+// ---------------------------------------------------------------------------
+// The echo
+// ---------------------------------------------------------------------------
+
+/// How many frames one block of the echo covers. The response is cut into
+/// pieces of this many frames; each block of input is convolved with every
+/// piece and the results are laid end over end, which is exactly the full
+/// convolution, done in blocks.
+pub const BLOCK: u64 = 131072u64
+/// The FFT's length: two blocks, which is just long enough to convolve a
+/// block of input with a block of response without the ends wrapping round.
+priv const SIZE: u64 = 262144u64
+/// Half the FFT, plus one: the bins a real signal's spectrum needs.
+priv const BINS: u64 = 131073u64
+
+/// The echo's work: FFT tables, the response cut into blocks, and the
+/// buffers one block of processing needs. The TypeScript's ConvolverNode did
+/// the same thing in the browser (Chromium's reverb, Case 5 for stereo: the
+/// left channel through the left response, the right through the right).
+pub struct Echo {
+    /// Each block of the response, both channels, half a spectrum each:
+    /// [part * 2 * BINS + 2 * bin].
+    ir_l: Vec<f64>,
+    ir_r: Vec<f64>,
+    parts: u64,
+    cos: Vec<f64>,
+    sin: Vec<f64>,
+    rev: Vec<u64>,
+    // Working buffers, held so a block costs no allocation.
+    /// The block of input, left in the real part and right in the imaginary.
+    re: Vec<f64>,
+    im: Vec<f64>,
+    /// The input's two half spectra after the forward FFT.
+    wl: Vec<f64>,
+    wr: Vec<f64>,
+    /// The half spectra of the product, for each channel.
+    al: Vec<f64>,
+    bl: Vec<f64>,
+}
+
+/// The bit-reversed index table the FFT walks in, and its twiddles: one
+/// cosine and sine for each half of a turn, at the FFT's own resolution.
+@overflow(wrap)
+priv fn tables(size: u64) -> (Vec<f64>, Vec<f64>, Vec<u64>) {
+    let cos: Vec<f64> = []
+    let sin: Vec<f64> = []
+    let rev: Vec<u64> = []
+    let k: u64 = 0
+    while k < size / 2u64 {
+        let turn = std.f64.TAU * k.to_f64() / size.to_f64()
+        cos.push(std.f64.cos(turn))
+        sin.push(std.f64.sin(turn))
+        k += 1
+    }
+    let bits: u64 = 0
+    while (1u64 << bits) < size {
+        bits += 1
+    }
+    let i: u64 = 0
+    while i < size {
+        let x = i
+        let out: u64 = 0
+        let b: u64 = 0
+        while b < bits {
+            out = (out << 1u64) | (x & 1u64)
+            x = x >> 1u64
+            b += 1
+        }
+        rev.push(out)
+        i += 1
+    }
+    (cos, sin, rev)
+}
+
+/// One in-place complex FFT, radix 2 and bit-reversed: forward as
+/// `exp(-i*turn)`, inverse (with the 1/size scaling) the other way.
+@overflow(wrap)
+fn Echo.fft(mut e: Echo, inverse: bool) {
+    let size = SIZE
+    // Untangle into bit-reversed order.
+    let i: u64 = 1
+    while i < size {
+        let j = e.rev[i]
+        if i < j {
+            let keep = e.re[i]
+            e.re[i] = e.re[j]
+            e.re[j] = keep
+            let keep_im = e.im[i]
+            e.im[i] = e.im[j]
+            e.im[j] = keep_im
+        }
+        i += 1
+    }
+    // Stage by stage: butterflies of twice the span, twiddles from the table.
+    let len: u64 = 2u64
+    while len <= size {
+        let step = size / len
+        let half = len / 2u64
+        let s: u64 = 0
+        while s < half {
+            let at = s * step
+            let wr = e.cos[at]
+            let wi = if inverse { e.sin[at] } else { -e.sin[at] }
+            let base: u64 = 0
+            while base < size {
+                let k = base + s
+                let l = k + half
+                let xr = e.re[l] * wr - e.im[l] * wi
+                let xi = e.re[l] * wi + e.im[l] * wr
+                e.re[l] = e.re[k] - xr
+                e.im[l] = e.im[k] - xi
+                e.re[k] = e.re[k] + xr
+                e.im[k] = e.im[k] + xi
+                base += len
+            }
+            s += 1
+        }
+        len *= 2u64
+    }
+    if inverse {
+        let scale = 1.0 / size.to_f64()
+        let j: u64 = 0
+        while j < size {
+            e.re[j] = e.re[j] * scale
+            e.im[j] = e.im[j] * scale
+            j += 1
+        }
+    }
+}
+
+/// Pulls both channels' half spectra out of a transform of a packed
+/// (left real, right imaginary) input: for each bin, `(Z[k] + conj(Z[size-k]))/2`
+/// is the real channel and `(Z[k] - conj(Z[size-k]))/(2i)` the imaginary one.
+@overflow(wrap)
+fn Echo.unpack(mut e: Echo) {
+    let k: u64 = 0
+    while k < BINS {
+        let m = if k == 0u64 { 0u64 } else { SIZE - k }
+        let zr = e.re[k]
+        let zi = e.im[k]
+        let mr = e.re[m]
+        let mi = e.im[m]
+        e.wl[2u64 * k] = (zr + mr) * 0.5
+        e.wl[2u64 * k + 1u64] = (zi - mi) * 0.5
+        e.wr[2u64 * k] = (zi + mi) * 0.5
+        e.wr[2u64 * k + 1u64] = (mr - zr) * 0.5
+        k += 1
+    }
+}
+
+/// The echo of the room: `seconds` of noise shaped as the TypeScript's
+/// `echo_buffer`, made from the same seeds so it is the same noise. Returns
+/// the convolution scale the Web Audio spec computes for a buffer (§1.17.1):
+/// RMS power over every channel, calibrated to 0.00125 and to 44100, with
+/// 0.000125 as the floor.
+pub fn echo_new(ir: [f32], sample_rate: f64) -> Echo {
+    let sum = 0.0
+    for s in ir {
+        sum += s.to_f64() * s.to_f64()
+    }
+    let power = std.f64.sqrt(sum / ir.len().to_f64())
+    if !(power >= 0.000125) {
+        power = 0.000125
+    }
+    let scale = (1.0 / power) * 0.00125 * (44100.0 / sample_rate)
+    let frames = ir.len() / 2u64
+    let parts = (frames + BLOCK - 1u64) / BLOCK
+    let (cos, sin, rev) = tables(SIZE)
+    let ir_l: Vec<f64> = []
+    let ir_r: Vec<f64> = []
+    let fill: u64 = 0
+    while fill < parts * 2u64 * BINS {
+        ir_l.push(0.0)
+        ir_r.push(0.0)
+        fill += 1
+    }
+    let re: Vec<f64> = []
+    let im: Vec<f64> = []
+    let wl: Vec<f64> = []
+    let wr: Vec<f64> = []
+    let al: Vec<f64> = []
+    let bl: Vec<f64> = []
+    let zero: u64 = 0
+    while zero < SIZE {
+        re.push(0.0)
+        im.push(0.0)
+        zero += 1
+    }
+    let half: u64 = 0
+    while half < 2u64 * BINS {
+        wl.push(0.0)
+        wr.push(0.0)
+        al.push(0.0)
+        bl.push(0.0)
+        half += 1
+    }
+    let e = Echo { ir_l, ir_r, parts, cos, sin, rev, re, im, wl, wr, al, bl }
+    // Each block of the response, transformed once: left in the real part,
+    // right in the imaginary, scaled so the whole convolution comes out at
+    // the right level.
+    let p: u64 = 0
+    while p < parts {
+        let j: u64 = 0
+        while j < SIZE {
+            let at = p * BLOCK + j
+            if j < BLOCK && at < frames {
+                e.re[j] = ir[2u64 * at].to_f64() * scale
+                e.im[j] = ir[2u64 * at + 1u64].to_f64() * scale
+            } else {
+                e.re[j] = 0.0
+                e.im[j] = 0.0
+            }
+            j += 1
+        }
+        e.fft(false)
+        e.unpack()
+        let k: u64 = 0
+        while k < 2u64 * BINS {
+            e.ir_l[p * 2u64 * BINS + k] = e.wl[k]
+            e.ir_r[p * 2u64 * BINS + k] = e.wr[k]
+            k += 1
+        }
+        p += 1
+    }
+    e
+}
+
+/// The echo of a whole piece of stereo: blocks of input through every block
+/// of the response, added where each lands — the exact convolution, whatever
+/// the length of either.
+@overflow(wrap)
+pub fn Echo.run(mut e: Echo, input: [f32]) -> Vec<f32> {
+    let frames = input.len() / 2u64
+    let hops = (frames + BLOCK - 1u64) / BLOCK
+    let out: Vec<f32> = []
+    let fill: u64 = 0
+    while fill < 2u64 * frames {
+        out.push(0.0f32)
+        fill += 1
+    }
+    let k: u64 = 0
+    while k < hops {
+        // This block of input, left in the real part and right in the
+        // imaginary, padded to the FFT's length.
+        let j: u64 = 0
+        while j < BLOCK {
+            let at = k * BLOCK + j
+            if at < frames {
+                e.re[j] = input[2u64 * at].to_f64()
+                e.im[j] = input[2u64 * at + 1u64].to_f64()
+            } else {
+                e.re[j] = 0.0
+                e.im[j] = 0.0
+            }
+            j += 1
+        }
+        while j < SIZE {
+            e.re[j] = 0.0
+            e.im[j] = 0.0
+            j += 1
+        }
+        e.fft(false)
+        e.unpack()
+        // Every block of the response, laid one block further on each time.
+        let p: u64 = 0
+        while p < e.parts {
+            let base = p * 2u64 * BINS
+            let bin: u64 = 0
+            while bin < 2u64 * BINS {
+                let ar = e.wl[bin]
+                let ai = e.wl[bin + 1u64]
+                let br = e.wr[bin]
+                let bi = e.wr[bin + 1u64]
+                let cr = e.ir_l[base + bin]
+                let ci = e.ir_l[base + bin + 1u64]
+                let dr = e.ir_r[base + bin]
+                let di = e.ir_r[base + bin + 1u64]
+                e.al[bin] = ar * cr - ai * ci
+                e.al[bin + 1u64] = ar * ci + ai * cr
+                e.bl[bin] = br * dr - bi * di
+                e.bl[bin + 1u64] = br * di + bi * dr
+                bin += 2u64
+            }
+            // Fold the halves back to full spectra and pack the two
+            // channels (left in the real part, right in the imaginary) so
+            // one inverse transform gives both back.
+            let n: u64 = 0
+            while n < SIZE {
+                let m = if n <= SIZE / 2u64 { n } else { SIZE - n }
+                let conj = n > SIZE / 2u64
+                let yl_r = e.al[2u64 * m]
+                let yl_i = if conj { -e.al[2u64 * m + 1u64] } else { e.al[2u64 * m + 1u64] }
+                let yr_r = e.bl[2u64 * m]
+                let yr_i = if conj { -e.bl[2u64 * m + 1u64] } else { e.bl[2u64 * m + 1u64] }
+                e.re[n] = yl_r - yr_i
+                e.im[n] = yl_i + yr_r
+                n += 1
+            }
+            e.fft(true)
+            // Add this piece where it lands: `k` blocks of input on, `p`
+            // blocks of response further still.
+            let land = (k + p) * BLOCK
+            let j: u64 = 0
+            while j < SIZE {
+                let at = land + j
+                if at < frames {
+                    out[2u64 * at] = out[2u64 * at] + e.re[j].to_f32()
+                    out[2u64 * at + 1u64] = out[2u64 * at + 1u64] + e.im[j].to_f32()
+                }
+                j += 1
+            }
+            p += 1
+        }
+        k += 1
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// The piece
+// ---------------------------------------------------------------------------
+
+/// How loud the whole piece is at frame `f`, as the TypeScript's `fade()`
+/// scheduled it on the output gain: up over `fade_in`, down over the last
+/// `fade_out`, never above 1 or below 0. With no fade in (or out) that side
+/// is left alone, as the browser's ramp-free schedule left it.
+pub fn fade_at(t: f64, seconds: f64, fade_in: f64, fade_out: f64) -> f64 {
+    let level = 1.0
+    if fade_in > 0.0 {
+        level = std.f64.min(level, t / fade_in)
+    }
+    if fade_out > 0.0 {
+        level = std.f64.min(level, (seconds - t) / fade_out)
+    }
+    std.f64.clamp(level, 0.0, 1.0)
+}
+
+/// Renders `notes` into raw interleaved stereo: `round(seconds * sample_rate)`
+/// frames of two channels as f32, as an OfflineAudioContext of that length
+/// would record. The same notes always give the same samples.
+pub fn render(notes: [raga.Note], seconds: f64, fade_in: f64, fade_out: f64, sample_rate: u32) -> Vec<f32> {
+    let set = raga.synth.settings()
+    let sr = sample_rate.to_f64()
+    let mix = raga.synth.play_all(notes, seconds, sample_rate, set)
+    let frames = mix.frames
+
+    // The dry path: the tone filter, then the rumble filter — the same
+    // coefficients on both channels, as one filter node had.
+    let tone = raga.dsp.lowpass(sr, 9000.0 - set.warmth * 6800.0, 0.3)
+    let rumble = raga.dsp.highpass(sr, 32.0, 0.5)
+    let tone_l = raga.dsp.biquad(tone)
+    let tone_r = raga.dsp.biquad(tone)
+    let rumble_l = raga.dsp.biquad(rumble)
+    let rumble_r = raga.dsp.biquad(rumble)
+    let i: u64 = 0
+    while i < frames {
+        let left = rumble_l.push(tone_l.push(mix.dry[2u64 * i].to_f64()))
+        let right = rumble_r.push(tone_r.push(mix.dry[2u64 * i + 1u64].to_f64()))
+        mix.dry[2u64 * i] = left.to_f32()
+        mix.dry[2u64 * i + 1u64] = right.to_f32()
+        i += 1
+    }
+
+    // The room path: dulled, then echoed.
+    let dull = raga.dsp.lowpass(sr, 2600.0, 1.0)
+    let dull_l = raga.dsp.biquad(dull)
+    let dull_r = raga.dsp.biquad(dull)
+    i = 0
+    while i < frames {
+        let left = dull_l.push(mix.room[2u64 * i].to_f64())
+        let right = dull_r.push(mix.room[2u64 * i + 1u64].to_f64())
+        mix.room[2u64 * i] = left.to_f32()
+        mix.room[2u64 * i + 1u64] = right.to_f32()
+        i += 1
+    }
+    let ir = raga.dsp.echo_buffer(3.6, sr)
+    let echo = echo_new(ir, sr)
+    let wet = echo.run(mix.room)
+
+    // Both paths through the master gain, then the limiter, which only
+    // catches the rare pile-up.
+    let master = set.volume * set.volume * 1.25
+    i = 0
+    while i < 2u64 * frames {
+        mix.dry[i] = ((mix.dry[i].to_f64() + wet[i].to_f64()) * master).to_f32()
+        i += 1
+    }
+    let buf = mix.dry
+    raga.dsp.limit(mut buf, sr)
+    mix.dry = buf
+
+    // The rounding shaper, so that nothing ever clips, and the fade at the
+    // edges last of all.
+    let rounded = raga.dsp.rounded_curve()
+    let f: u64 = 0
+    while f < frames {
+        let level = fade_at(f.to_f64() / sr, seconds, fade_in, fade_out)
+        let at = 2u64 * f
+        mix.dry[at] = (raga.dsp.shape(rounded, mix.dry[at].to_f64()) * level).to_f32()
+        mix.dry[at + 1u64] = (raga.dsp.shape(rounded, mix.dry[at + 1u64].to_f64()) * level).to_f32()
+        f += 1
+    }
+    mix.dry
+}

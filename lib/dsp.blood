@@ -1,0 +1,567 @@
+namespace raga.dsp
+
+// Sample-level DSP: parameter automation, biquads, oscillators, noise, panning,
+// the limiter and the two waveshaper curves. Pure math, no host access.
+
+/// Half a turn of the circle, in radians.
+pub const HALF_PI: f64 = 1.5707963267948966
+/// A full turn, in radians.
+priv const TAU: f64 = 6.283185307179586
+
+// ---------------------------------------------------------------------------
+// Parameter automation
+// ---------------------------------------------------------------------------
+
+/// How a value moves between two scheduled events, as Web Audio's AudioParam
+/// schedules them (spec §1.6.2).
+@derive(Copy, Eq, Show)
+pub enum Curve {
+    /// Holds its value until the next event.
+    Hold,
+    /// A straight line that reaches its value at the event's time.
+    Linear,
+    /// Web Audio's exponential ramp: `V0 * (V1/V0)^((t-T0)/(T1-T0))`.
+    Exponential,
+    /// Approaches its value from the event's time on, with time constant `tau`.
+    Target,
+}
+
+@derive(Copy)
+pub struct Event {
+    /// Seconds.
+    pub time: f64,
+    pub curve: Curve,
+    pub value: f64,
+    /// Only read by `Curve.Target`.
+    pub tau: f64,
+}
+
+/// A value whose changes are scheduled over time: the stand-in for an
+/// AudioParam. Events must be pushed in time order; each ramp takes the span
+/// from the event before it, as the spec defines them.
+pub struct Autom {
+    pub events: Vec<Event>,
+    /// The value before the first event.
+    pub start: f64,
+}
+
+pub fn autom(start: f64) -> Autom {
+    Autom { events: Vec.new<Event>(), start }
+}
+
+/// `setValueAtTime`: holds until the next event.
+pub fn Autom.hold(mut a: Autom, time: f64, value: f64) {
+    a.events.push(Event { time, curve: .Hold, value, tau: 0.0 })
+}
+
+/// `linearRampToValueAtTime`, ending at `time`.
+pub fn Autom.linear(mut a: Autom, time: f64, value: f64) {
+    a.events.push(Event { time, curve: .Linear, value, tau: 0.0 })
+}
+
+/// `exponentialRampToValueAtTime`, ending at `time`.
+pub fn Autom.exponential(mut a: Autom, time: f64, value: f64) {
+    a.events.push(Event { time, curve: .Exponential, value, tau: 0.0 })
+}
+
+/// `setTargetAtTime`: approaches `value` from `time` with `tau` seconds.
+pub fn Autom.target(mut a: Autom, time: f64, value: f64, tau: f64) {
+    a.events.push(Event { time, curve: .Target, value, tau })
+}
+
+/// The value at `t`, following the Web Audio rules: a ramp spans the time of
+/// the event before it, a target runs until the next event starts, and a
+/// finished ramp holds its value.
+pub fn Autom.at(a: Autom, t: f64) -> f64 {
+    // `v` is the value at `time`, under the step that began there.
+    let v = a.start
+    let time = 0.0
+    let step = Curve.Hold
+    let goal = a.start
+    let tau = 1.0
+    for e in a.events {
+        if t < e.time {
+            // `t` sits inside this event's span: a ramp, or the step running on.
+            return during(v, time, step, goal, tau, e, t)
+        }
+        // The span up to the event's own time, under the step before it.
+        if e.curve is .Linear || e.curve is .Exponential {
+            if e.time <= time || e.curve is .Linear {
+                // A ramp that has run its course reaches its value (a ramp
+                // with no span left jumps straight to it).
+                v = e.value
+            } else if v > 0.0 && e.value > 0.0 {
+                v = v * std.f64.pow(e.value / v, (e.time - time) / (e.time - time))
+            }
+            // The spec holds V0 when the ends straddle zero: `v` stays.
+        } else if e.curve is .Hold {
+            // A set: from this time on, the value is the event's.
+            v = e.value
+        } else {
+            // A target: the value runs into it without a jump, then decays
+            // from where it stood at the event's own time.
+            v = after(v, step, goal, tau, time, e.time)
+            goal = e.value
+            tau = if e.tau > 0.0 { e.tau } else { 1.0 }
+        }
+        step = e.curve
+        time = e.time
+    }
+    after(v, step, goal, tau, time, t)
+}
+
+/// The value of an ongoing step from `time` (where it had value `v`) to `to`.
+priv fn after(v: f64, step: Curve, goal: f64, tau: f64, time: f64, to: f64) -> f64 {
+    if step is .Target && to > time {
+        goal + (v - goal) * std.f64.exp(-(to - time) / tau)
+    } else {
+        v
+    }
+}
+
+/// The value at `t` when `t` falls inside event `e`'s span.
+priv fn during(v: f64, time: f64, step: Curve, goal: f64, tau: f64, e: Event, t: f64) -> f64 {
+    if e.curve is .Linear || e.curve is .Exponential {
+        let span = e.time - time
+        if span <= 0.0 {
+            return e.value
+        }
+        let part = (t - time) / span
+        if e.curve is .Linear {
+            return v + (e.value - v) * part
+        }
+        if v > 0.0 && e.value > 0.0 {
+            return v * std.f64.pow(e.value / v, part)
+        }
+        return v
+    }
+    // A target starts at its own time, so before it the earlier step runs on.
+    after(v, step, goal, tau, time, t)
+}
+
+// ---------------------------------------------------------------------------
+// Biquads
+// ---------------------------------------------------------------------------
+
+/// The five normalized coefficients of a biquad, without any state.
+@derive(Copy)
+pub struct Coeff {
+    pub b0: f64,
+    pub b1: f64,
+    pub b2: f64,
+    pub a1: f64,
+    pub a2: f64,
+}
+
+/// One biquad section in direct form II transposed: the Web Audio filters'
+/// difference equation (spec §1.13), initial state zero.
+pub struct Biquad {
+    pub c: Coeff,
+    x1: f64,
+    x2: f64,
+    y1: f64,
+    y2: f64,
+}
+
+pub fn biquad(c: Coeff) -> Biquad {
+    Biquad { c, x1: 0.0, x2: 0.0, y1: 0.0, y2: 0.0 }
+}
+
+/// Pushes one sample through the filter.
+pub fn Biquad.push(mut b: Biquad, x: f64) -> f64 {
+    let y = b.c.b0 * x + b.c.b1 * b.x1 + b.c.b2 * b.x2 - b.c.a1 * b.y1 - b.c.a2 * b.y2
+    b.x2 = b.x1
+    b.x1 = x
+    b.y2 = b.y1
+    b.y1 = y
+    y
+}
+
+/// Replaces the coefficients, keeping the state: what a swept filter does
+/// when it is updated.
+pub fn Biquad.set(mut b: Biquad, c: Coeff) {
+    b.c = c
+}
+
+/// Moves the coefficients partway from `lo` to `hi`, keeping the state: how a
+/// swept filter interpolates between two computed sets (every 16 samples).
+pub fn Biquad.blend(mut b: Biquad, lo: Coeff, hi: Coeff, part: f64) {
+    b.c = Coeff {
+        b0: lo.b0 + (hi.b0 - lo.b0) * part,
+        b1: lo.b1 + (hi.b1 - lo.b1) * part,
+        b2: lo.b2 + (hi.b2 - lo.b2) * part,
+        a1: lo.a1 + (hi.a1 - lo.a1) * part,
+        a2: lo.a2 + (hi.a2 - lo.a2) * part,
+    }
+}
+
+/// The cutoff the coefficients use, held inside (0, 1) of Nyquist as the
+/// browser clamps it; the two ends become the trivial transforms.
+priv fn cutoff(frequency: f64, sample_rate: f64) -> f64 {
+    std.f64.clamp(frequency / (sample_rate * 0.5), 0.0, 1.0)
+}
+
+/// RBJ lowpass, the browser's `BiquadFilterNode` with type "lowpass".
+/// `q_db` is Web Audio's Q for lowpass and highpass: decibels (spec §1.13.2),
+/// entering the formula as 10^(q_db/20).
+pub fn lowpass(sample_rate: f64, frequency: f64, q_db: f64) -> Coeff {
+    let k = cutoff(frequency, sample_rate)
+    if k >= 1.0 {
+        return Coeff { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 }
+    }
+    if k <= 0.0 {
+        return Coeff { b0: 0.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 }
+    }
+    let w0 = std.f64.PI * k
+    let resonance = std.f64.pow(10.0, q_db / 20.0)
+    let alpha = std.f64.sin(w0) / (2.0 * resonance)
+    let cosw = std.f64.cos(w0)
+    let beta = (1.0 - cosw) / 2.0
+    norm(beta, 2.0 * beta, beta, 1.0 + alpha, -2.0 * cosw, 1.0 - alpha)
+}
+
+/// RBJ highpass, the browser's `BiquadFilterNode` with type "highpass".
+/// `q_db` is in decibels, as for `lowpass`.
+pub fn highpass(sample_rate: f64, frequency: f64, q_db: f64) -> Coeff {
+    let k = cutoff(frequency, sample_rate)
+    if k >= 1.0 {
+        // The z-transform is 0 at and above Nyquist.
+        return Coeff { b0: 0.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 }
+    }
+    if k <= 0.0 {
+        return Coeff { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 }
+    }
+    let w0 = std.f64.PI * k
+    let resonance = std.f64.pow(10.0, q_db / 20.0)
+    let alpha = std.f64.sin(w0) / (2.0 * resonance)
+    let cosw = std.f64.cos(w0)
+    let beta = (1.0 + cosw) / 2.0
+    norm(beta, -2.0 * beta, beta, 1.0 + alpha, -2.0 * cosw, 1.0 - alpha)
+}
+
+/// RBJ bandpass at 0 dB peak, the browser's `BiquadFilterNode` with type
+/// "bandpass". Its Q is linear, not decibels (spec §1.13.2).
+pub fn bandpass(sample_rate: f64, frequency: f64, q: f64) -> Coeff {
+    let k = cutoff(frequency, sample_rate)
+    if k >= 1.0 || k <= 0.0 || q <= 0.0 {
+        return Coeff { b0: 0.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 }
+    }
+    let w0 = std.f64.PI * k
+    let alpha = std.f64.sin(w0) / (2.0 * q)
+    norm(alpha, 0.0, -alpha, 1.0 + alpha, -2.0 * std.f64.cos(w0), 1.0 - alpha)
+}
+
+/// Divides the raw RBJ numerator and denominator through by a0.
+priv fn norm(b0: f64, b1: f64, b2: f64, a0: f64, a1: f64, a2: f64) -> Coeff {
+    let inv = 1.0 / a0
+    Coeff { b0: b0 * inv, b1: b1 * inv, b2: b2 * inv, a1: a1 * inv, a2: a2 * inv }
+}
+
+// ---------------------------------------------------------------------------
+// Oscillators
+// ---------------------------------------------------------------------------
+
+/// The browser's oscillators: a phase from 0 to 1, and, for the triangle, the
+/// running sum it integrates a PolyBLEP square into (spec §1.26.5 shapes:
+/// all three are odd, with a rising slope through 0).
+@derive(Copy)
+pub struct Osc {
+    phase: f64,
+    tri: f64,
+}
+
+/// A leak of one part per million an integration step, so the triangle can
+/// never drift into a steady offset.
+priv const TRI_LEAK: f64 = 0.999999
+
+pub fn osc() -> Osc {
+    Osc { phase: 0.0, tri: 0.0 }
+}
+
+/// The next sine sample at `hertz`, advancing one sample.
+pub fn Osc.sine(mut o: Osc, hertz: f64, sample_rate: f64) -> f64 {
+    let out = std.f64.sin(TAU * o.phase)
+    o.phase = std.f64.fract(o.phase + hertz / sample_rate)
+    out
+}
+
+/// The next sawtooth sample: PolyBLEP, with the jump at the half cycle where
+/// the browser's odd saw has its own.
+pub fn Osc.saw(mut o: Osc, hertz: f64, sample_rate: f64) -> f64 {
+    let step = hertz / sample_rate
+    let u = std.f64.fract(o.phase + 0.5)
+    let out = 2.0 * u - 1.0 - polyblep(u, step)
+    o.phase = std.f64.fract(o.phase + step)
+    out
+}
+
+/// The next triangle sample: a PolyBLEP square integrated each sample. The
+/// square runs a quarter cycle ahead, so the slope is +4 through zero and the
+/// wave peaks at the quarter cycle, as the browser's odd triangle does.
+pub fn Osc.triangle(mut o: Osc, hertz: f64, sample_rate: f64) -> f64 {
+    let step = hertz / sample_rate
+    let out = o.tri
+    o.tri = (o.tri + 4.0 * square(std.f64.fract(o.phase + 0.25), step) * step) * TRI_LEAK
+    o.phase = std.f64.fract(o.phase + step)
+    out
+}
+
+/// A PolyBLEP square: +1 then -1 through the cycle, with both jumps softened
+/// over one sample's worth of phase.
+priv fn square(phase: f64, step: f64) -> f64 {
+    let ideal = if phase < 0.5 { 1.0 } else { -1.0 }
+    ideal + polyblep(phase, step) - polyblep(std.f64.fract(phase + 0.5), step)
+}
+
+/// The polynomial band-limited step correction: non-zero over the one sample
+/// either side of a jump at 0 (or at 1, which repeats as 0).
+priv fn polyblep(t: f64, step: f64) -> f64 {
+    if step <= 0.0 {
+        return 0.0
+    }
+    if t < step {
+        let x = t / step
+        return x + x - x * x - 1.0
+    }
+    if t > 1.0 - step {
+        let x = (t - 1.0) / step
+        return x * x + x + x + 1.0
+    }
+    0.0
+}
+
+// ---------------------------------------------------------------------------
+// Noise, panning and numbers
+// ---------------------------------------------------------------------------
+
+/// One step of the xorshift32 the TypeScript's `noise()` ran: `x ^= x << 13;
+/// x ^= x >>> 17; x ^= x << 5`, all at 32 bits.
+@overflow(wrap)
+pub fn noise_step(x: u32) -> u32 {
+    let a = x ^ (x << 13)
+    let b = a ^ (a >> 17)
+    b ^ (b << 5)
+}
+
+/// The seed each channel of a noise buffer starts from.
+pub fn noise_seed(channel: u32) -> u32 {
+    0x9e3779b9 + channel * 7919u32
+}
+
+/// The sample the TypeScript's `x / 2**31` gave: its bitwise math was signed
+/// 32-bit, so this divides the signed value by 2^31.
+pub fn noise_value(x: u32) -> f64 {
+    std.u32.to_i32(x).to_f64() / 2147483648.0
+}
+
+/// Equal-power pan of a mono input (spec §6.3.3).
+pub fn pan_mono(pan: f64, input: f64) -> (f64, f64) {
+    let p = std.f64.clamp(pan, -1.0, 1.0)
+    let x = (p + 1.0) / 2.0
+    (input * std.f64.cos(x * HALF_PI), input * std.f64.sin(x * HALF_PI))
+}
+
+/// Equal-power pan of a stereo input (spec §6.3.3): a pan of 0 passes it
+/// through untouched.
+pub fn pan_stereo(pan: f64, left: f64, right: f64) -> (f64, f64) {
+    let p = std.f64.clamp(pan, -1.0, 1.0)
+    if p <= 0.0 {
+        let x = p + 1.0
+        (left + right * std.f64.cos(x * HALF_PI), right * std.f64.sin(x * HALF_PI))
+    } else {
+        let x = p
+        (left * std.f64.cos(x * HALF_PI), right + left * std.f64.sin(x * HALF_PI))
+    }
+}
+
+/// A MIDI note number as JavaScript's `String(n)` wrote it for `chance`'s
+/// parts: shortest round trip, and no `.0` on a whole number.
+pub fn js_number(x: f64) -> str {
+    let s = std.text.show(x)
+    if s.ends_with(".0") {
+        return "${s[0..s.len() - 2]}"
+    }
+    s
+}
+
+/// The pitch of a MIDI note number, in hertz: `440 * 2 ** ((midi - 69) / 12)`.
+pub fn hertz(midi: f64) -> f64 {
+    440.0 * std.f64.exp2((midi - 69.0) / 12.0)
+}
+
+// ---------------------------------------------------------------------------
+// Waveshaper curves
+// ---------------------------------------------------------------------------
+
+/// Leaves the sound alone up to 0.8 and rounds off what the limiter lets past,
+/// so that nothing ever clips: the TypeScript's `ROUNDED`.
+pub fn rounded_curve() -> Vec<f64> {
+    let out: Vec<f64> = []
+    let i: u64 = 0
+    while i < 2049u64 {
+        let x = i.to_f64() / 1024.0 - 1.0
+        let y = if std.f64.abs(x) <= 0.8 {
+            x
+        } else {
+            std.f64.copysign(0.8 + 0.2 * std.f64.tanh((std.f64.abs(x) - 0.8) / 0.2), x)
+        }
+        out.push(y)
+        i += 1
+    }
+    out
+}
+
+/// Turns a bend, as a part of an octave either way, into how much faster a
+/// recording must play: the TypeScript's `FASTER`.
+pub fn faster_curve() -> Vec<f64> {
+    let out: Vec<f64> = []
+    let i: u64 = 0
+    while i < 2049u64 {
+        out.push(std.f64.pow(2.0, i.to_f64() / 1024.0 - 1.0) - 1.0)
+        i += 1
+    }
+    out
+}
+
+/// A WaveShaper: clamps its input to [-1, 1], then reads the 2049-point curve
+/// between the two points around it, as the browser does.
+pub fn shape(curve: [f64], x: f64) -> f64 {
+    let clamped = std.f64.clamp(x, -1.0, 1.0)
+    let pos = (clamped + 1.0) * 1024.0
+    let at = std.f64.floor(pos)
+    let i = at.to_u64()
+    if i >= 2048u64 {
+        return curve[2048u64]
+    }
+    let part = pos - at
+    curve[i] + (curve[i + 1u64] - curve[i]) * part
+}
+
+// ---------------------------------------------------------------------------
+// Noise buffers
+// ---------------------------------------------------------------------------
+
+/// The hiss the voices blow through: `seconds` of white noise, both channels,
+/// each from its own seed, interleaved left and right.
+pub fn air_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
+    let len = std.f64.floor(seconds * sample_rate).to_u64()
+    let out: Vec<f32> = []
+    let left = noise_seed(0u32)
+    let right = noise_seed(1u32)
+    let i: u64 = 0
+    while i < len {
+        left = noise_step(left)
+        right = noise_step(right)
+        out.push(noise_value(left).to_f32())
+        out.push(noise_value(right).to_f32())
+        i += 1
+    }
+    out
+}
+
+/// The room's echo: `seconds` of noise that swells over the first 20 ms and
+/// then dies away, `min(1, t/0.02) * exp(-t * 1.9)` as the TypeScript shaped
+/// it, interleaved left and right.
+pub fn echo_buffer(seconds: f64, sample_rate: f64) -> Vec<f32> {
+    let len = std.f64.floor(seconds * sample_rate).to_u64()
+    let out: Vec<f32> = []
+    let left = noise_seed(0u32)
+    let right = noise_seed(1u32)
+    let i: u64 = 0
+    while i < len {
+        let t = i.to_f64() / sample_rate
+        let shape = std.f64.min(1.0, t / 0.02) * std.f64.exp(-t * 1.9)
+        left = noise_step(left)
+        right = noise_step(right)
+        out.push((noise_value(left) * shape).to_f32())
+        out.push((noise_value(right) * shape).to_f32())
+        i += 1
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Limiter
+// ---------------------------------------------------------------------------
+
+/// The limiter as the Synth sets the browser's compressor: threshold -8 dB,
+/// knee 6 dB, ratio 12, attack 4 ms, release 250 ms.
+priv const THRESHOLD: f64 = -8.0
+priv const KNEE: f64 = 6.0
+priv const RATIO: f64 = 12.0
+priv const ATTACK: f64 = 0.004
+priv const RELEASE: f64 = 0.25
+/// The browser's fixed look-ahead, in seconds.
+priv const LOOKAHEAD: f64 = 0.006
+/// The detector's smoothing, in seconds.
+priv const DETECTOR: f64 = 0.001
+
+/// The compression curve: the identity below the knee, a smooth quadratic
+/// knee, then the ratio line, all in decibels (spec §1.19.4 leaves the knee's
+/// shape to the browser; this is the classic soft knee, continuous with
+/// matched slope at both ends). Returns the shaped level, in linear units.
+priv fn compress(x: f64) -> f64 {
+    let xd = 20.0 * std.f64.log10(x)
+    let y = if xd < THRESHOLD - KNEE * 0.5 {
+        xd
+    } else if xd <= THRESHOLD + KNEE * 0.5 {
+        let d = xd - THRESHOLD + KNEE * 0.5
+        xd + (1.0 / RATIO - 1.0) * d * d / (2.0 * KNEE)
+    } else {
+        THRESHOLD + (xd - THRESHOLD) / RATIO
+    }
+    std.f64.pow(10.0, y / 20.0)
+}
+
+/// Applies the limiter in place to interleaved stereo, sample by sample: the
+/// Web Audio envelope-follower algorithm (spec §1.19.4), feed-forward and
+/// without makeup gain. Detection is the loudest of the two channels, as the
+/// browser detects per block; the gain of each sample is applied to the signal
+/// delayed by the 6 ms look-ahead, so the gain meets the peak before it does.
+/// `buf` holds two channels: left, right, left, right...
+pub fn limit(mut buf: Vec<f32>, sample_rate: f64) {
+    let frames = buf.len() / 2u64
+    let delay = std.f64.floor(LOOKAHEAD * sample_rate).to_u64()
+    let k_detector = 1.0 - std.f64.exp(-1.0 / (sample_rate * DETECTOR))
+    let k_attack = 1.0 - std.f64.exp(-1.0 / (sample_rate * ATTACK))
+    let k_release = 1.0 - std.f64.exp(-1.0 / (sample_rate * RELEASE))
+    // The browser's release, at the rate its adaptive curve reaches for under
+    // deep compression: `ratio - 1` times the release rate.
+    let release_rate = 1.0 + (RATIO - 1.0) * k_release
+    // The look-ahead delay line, holding both channels of the past.
+    let ring: Vec<f32> = []
+    let filled: u64 = 0
+    while filled < delay * 2u64 {
+        ring.push(0.0f32)
+        filled += 1
+    }
+    let detector = 0.0
+    let gain = 1.0
+    let write: u64 = 0
+    let i: u64 = 0
+    while i < frames {
+        let left = buf[2u64 * i].to_f64()
+        let right = buf[2u64 * i + 1u64].to_f64()
+        let peak = std.f64.max(std.f64.abs(left), std.f64.abs(right))
+        // Below 0.0001 the browser counts the attenuation as 1, which keeps
+        // quiet samples from dividing by almost nothing.
+        let attenuation = if peak <= 0.0001 { 1.0 } else { compress(peak) / peak }
+        detector = std.f64.min(1.0, detector + (attenuation - detector) * k_detector)
+        if attenuation > gain {
+            gain = std.f64.min(1.0, gain * release_rate)
+        } else {
+            gain = gain + (detector - gain) * k_attack
+        }
+        let old_left = ring[2u64 * write]
+        let old_right = ring[2u64 * write + 1u64]
+        ring[2u64 * write] = buf[2u64 * i]
+        ring[2u64 * write + 1u64] = buf[2u64 * i + 1u64]
+        write += 1
+        if write >= delay {
+            write = 0
+        }
+        buf[2u64 * i] = (old_left.to_f64() * gain).to_f32()
+        buf[2u64 * i + 1u64] = (old_right.to_f64() * gain).to_f32()
+        i += 1
+    }
+}

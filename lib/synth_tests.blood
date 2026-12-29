@@ -1,0 +1,115 @@
+namespace raga.synth
+
+// Tests for the playing half: the settings, where notes land, that they stop
+// when they should, and that the same notes always give the same samples.
+
+priv fn energy(buf: Vec<f32>, from: u64, to: u64) -> f64 {
+    let sum = 0.0
+    let i = from
+    while i < to && i < buf.len() {
+        let v = buf[i].to_f64()
+        sum += v * v
+        i += 1
+    }
+    sum
+}
+
+priv fn is_silent(buf: Vec<f32>, from: u64) -> bool {
+    let i = from
+    while i < buf.len() {
+        if buf[i] != 0.0f32 {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+test "the settings start as the page's sliders do" {
+    let s = settings()
+    assert s.volume == 0.7
+    assert s.background == 0.8
+    assert s.beats == 0.5
+    assert s.moments == 0.85
+    assert s.warmth == 0.5
+    assert s.space == 0.45
+    assert s.odd == 0.35
+}
+
+test "one note lands in its five seconds and stops sounding" {
+    let flute = raga.note(raga.Layer.Moments, raga.Sound.Flute, 62.0, 0.0, 1.0, 1.0)
+    let notes = [flute]
+    let m = play_all(notes, 5.0, 48000u32, settings())
+    // round(5 * 48000) frames of stereo, on both paths.
+    assert m.frames == 240000u64
+    assert m.dry.len() == 480000u64
+    assert m.room.len() == 480000u64
+    // The note sounds through its first half...
+    assert energy(m.dry, 0u64, 96000u64) > 0.001
+    assert energy(m.room, 0u64, 96000u64) > 0.001
+    // ...and is long gone a second in: envelope, release and the source's
+    // extra 0.05 seconds are all well under.
+    assert is_silent(m.dry, 96000u64)
+    assert is_silent(m.room, 96000u64)
+}
+
+test "the same notes always give the same samples" {
+    let flute = raga.note(raga.Layer.Moments, raga.Sound.Flute, 62.0, 0.0, 1.0, 1.0)
+    let drum = raga.note(raga.Layer.Beats, raga.Sound.Thom, 40.0, 1.0, 0.5, 1.0)
+    let notes = [flute, drum]
+    let first = play_all(notes, 4.0, 48000u32, settings())
+    let again = play_all(notes, 4.0, 48000u32, settings())
+    // Both runs are the same length, and a full four seconds of stereo —
+    // so the loop below really does compare every sample.
+    assert first.dry.len() == 384000u64
+    assert first.dry.len() == again.dry.len()
+    assert first.room.len() == again.room.len()
+    let i = 0u64
+    while i < first.dry.len() {
+        assert first.dry[i] == again.dry[i]
+        assert first.room[i] == again.room[i]
+        i += 1
+    }
+}
+
+test "a note past the piece is not played" {
+    let late = raga.note(raga.Layer.Moments, raga.Sound.Flute, 62.0, 100.0, 2.0, 1.0)
+    let notes = [late]
+    let m = play_all(notes, 5.0, 48000u32, settings())
+    // 100 eighths is 37 seconds: past five, so nothing is written at all.
+    assert is_silent(m.dry, 0u64)
+    assert is_silent(m.room, 0u64)
+}
+
+test "the guitar plucks and rings out" {
+    let guitar = raga.note(raga.Layer.Background, raga.Sound.Guitar, 55.0, 0.0, 2.0, 1.0)
+    let notes = [guitar]
+    let m = play_all(notes, 6.0, 48000u32, settings())
+    assert energy(m.dry, 0u64, 48000u64) > 0.001
+    // Envelope: 0.012 attack, max(0.7, 0.74) hold, 0.35 release, then the
+    // source's extra 0.05: silent from 1.152 seconds, which is sample
+    // 1.152 * 48000 * 2 (interleaved) = 110592.
+    assert is_silent(m.dry, 120000u64)
+}
+
+test "a rolled bowl strikes again and then dies away" {
+    let bowl = raga.note(raga.Layer.Moments, raga.Sound.Bowl, 74.0, 0.0, 1.0, 1.0)
+    bowl.roll.push(0.5)
+    bowl.roll.push(0.3)
+    let notes = [bowl]
+    let m = play_all(notes, 6.0, 48000u32, settings())
+    assert energy(m.dry, 0u64, 96000u64) > 0.001
+    // The second and third strokes land at 0.185 and 0.37 seconds, and the
+    // bowl rings for 0.9 after the last: everything stops before three.
+    assert is_silent(m.dry, 144000u64)
+}
+
+test "the drum's two heads differ and are both quiet after their time" {
+    let thom = raga.note(raga.Layer.Beats, raga.Sound.Thom, 42.0, 0.0, 1.0, 1.0)
+    let nam = raga.note(raga.Layer.Beats, raga.Sound.Nam, 60.0, 0.0, 1.0, 1.0)
+    let notes = [thom, nam]
+    let m = play_all(notes, 4.0, 48000u32, settings())
+    assert energy(m.dry, 0u64, 48000u64) > 0.001
+    // Thom rings 0.003 + 0.05 + 0.38 + 0.05, nam 0.002 + 0.42 + 0.05.
+    assert is_silent(m.dry, 48000u64)
+}

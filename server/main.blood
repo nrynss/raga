@@ -34,22 +34,23 @@ pub service RagaApi {
     fn wasm_module() -> http.Response
 
     @http.get(path: "/healthz", description: "Whether the server is up")
-    fn healthz() -> Health
+    fn healthz() -> http.With<Health>
 
     @http.get(path: "/api/ragas", description: "All 15 ragas with their arohana and avarohana")
-    fn api_ragas() -> Vec<raga.RagaView>
+    fn api_ragas() -> http.With<Vec<raga.RagaView>>
 
     @http.get(path: "/api/pairs", description: "The three pairs of lead instruments")
-    fn api_pairs() -> Vec<raga.PairView>
+    fn api_pairs() -> http.With<Vec<raga.PairView>>
 
     @http.get(path: "/api/piece", description: "One piece, dealt from ids and a seed: its name, lines and length")
     @http.query_params(raga_id: "raga", seed, a, b)
-    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> raga.PieceView
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.With<raga.PieceView>
         fails { NotFound }
 
     @http.get(path: "/api/wav", description: "One piece, rendered to a 16-bit stereo WAV file")
     @http.query_params(raga_id: "raga", seed, a, b)
-    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>> fails { NotFound }
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>>
+        fails { NotFound }
 }
 
 /// The static files, read once at startup.
@@ -85,28 +86,29 @@ pub layer RagaApiLive(page: Page): RagaApi {
         http.Response.bytes(200u16, page.wasm.clone()).with_content_type("application/wasm")
     }
 
-    fn healthz() -> Health {
-        Health { status: "ok" }
+    fn healthz() -> http.With<Health> {
+        http.With.ok(Health { status: "ok" })
     }
 
-    fn api_ragas() -> Vec<raga.RagaView> {
-        raga.raga_views()
+    fn api_ragas() -> http.With<Vec<raga.RagaView>> {
+        http.With.ok(raga.raga_views())
     }
 
-    fn api_pairs() -> Vec<raga.PairView> {
-        raga.pair_views()
+    fn api_pairs() -> http.With<Vec<raga.PairView>> {
+        http.With.ok(raga.pair_views())
     }
 
-    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> raga.PieceView
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.With<raga.PieceView>
         fails { NotFound } {
         let piece = match raga.piece_for(raga_id, seed, a, b) {
             .Some(p) => p
             .None => fail NotFound.Piece
         }
-        raga.piece_view(piece)
+        http.With.ok(raga.piece_view(piece))
     }
 
-    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>> fails { NotFound } {
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>>
+        fails { NotFound } {
         let pcm = match raga.render_piece(raga_id, seed, a, b, raga.SAMPLE_RATE) {
             .Some(v) => v
             .None => fail NotFound.Piece
@@ -116,7 +118,7 @@ pub layer RagaApiLive(page: Page): RagaApi {
     }
 }
 
-pub fn main() needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed, std.Overflow, http.RouteConflict } {
+pub fn main() needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError, http.RouteConflict } {
     let limit = 64u64 * 1024u64 * 1024u64
     let page = Page {
         html: std.sys.Fs.read_regular_bounded("web/index.html", limit)?.into_vec(),

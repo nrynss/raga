@@ -1,0 +1,801 @@
+namespace raga.synth
+
+// The playing half: turns `Note`s into samples, voice by voice, as the
+// TypeScript `Synth` drove the browser's oscillators and filters. Everything
+// it needs is constant for a whole piece, so the graph's gains are folded in
+// as each note is written.
+
+/// What the sliders of the web page set, all from 0 to 1.
+@derive(Copy)
+pub struct Settings {
+    pub volume: f64,
+    pub background: f64,
+    pub beats: f64,
+    pub moments: f64,
+    pub warmth: f64,
+    pub space: f64,
+    pub odd: f64,
+}
+
+/// The sliders' starting place, as `recital.ts` set them.
+pub fn settings() -> Settings {
+    Settings {
+        volume: 0.7,
+        background: 0.8,
+        beats: 0.5,
+        moments: 0.85,
+        warmth: 0.5,
+        space: 0.45,
+        odd: 0.35,
+    }
+}
+
+/// The two paths every note is written into: straight to the output, and to
+/// the room's echo. Interleaved stereo, as Web Audio works.
+pub struct Mix {
+    pub dry: Vec<f32>,
+    pub room: Vec<f32>,
+    /// How many frames the piece has.
+    pub frames: u64,
+    pub sample_rate: f64,
+}
+
+/// Adds one panned sample to both paths, at frame `i`. Out-of-range frames
+/// (a note's tail running past the piece) are dropped, as the browser's
+/// render quantum would drop them.
+fn Mix.add(mut m: Mix, i: u64, left: f64, right: f64, dry_gain: f64, room_gain: f64) {
+    if i >= m.frames {
+        return
+    }
+    let at = 2u64 * i
+    m.dry[at] = (m.dry[at].to_f64() + left * dry_gain).to_f32()
+    m.dry[at + 1u64] = (m.dry[at + 1u64].to_f64() + right * dry_gain).to_f32()
+    m.room[at] = (m.room[at].to_f64() + left * room_gain).to_f32()
+    m.room[at + 1u64] = (m.room[at + 1u64].to_f64() + right * room_gain).to_f32()
+}
+
+/// Evens the instruments out to the same loudness, as `synth.ts` set them.
+fn level(sound: raga.Sound) -> f64 {
+    match sound {
+        .Pad => 0.075,
+        .Tap => 0.42,
+        .Tanpura => 0.05,
+        .Flute => 0.17,
+        .Thom => 0.36,
+        .Nam => 0.2,
+        .Guitar => 0.34,
+        .Bowl => 0.27,
+    }
+}
+
+/// The sound's name as JavaScript spelled it, for `chance`'s parts.
+fn sound_str(sound: raga.Sound) -> str {
+    match sound {
+        .Pad => "pad",
+        .Tap => "tap",
+        .Tanpura => "tanpura",
+        .Flute => "flute",
+        .Thom => "thom",
+        .Nam => "nam",
+        .Guitar => "guitar",
+        .Bowl => "bowl",
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Bending
+// ---------------------------------------------------------------------------
+
+/// How a note's pitch moves: a slide into it, and, for a shaken note, a swing
+/// about it. Both come from the TypeScript's `bending()`.
+@derive(Copy)
+priv struct Bend {
+    at: f64,
+    /// How long the slide lasts: min(0.17, length * 0.4).
+    arrive: f64,
+    /// The slide starts this many cents off.
+    slide: f64,
+    /// The swing's size, in cents each way. 0 is none.
+    shake: f64,
+    length: f64,
+    /// No note rings for longer than this after its length: at + length*2 + 2.
+    stop: f64,
+}
+
+priv fn bend_of(note: raga.Note, at: f64, length: f64) -> Option<Bend> {
+    if note.slide == 0.0 && note.shake == 0.0 {
+        return .None
+    }
+    .Some(Bend {
+        at,
+        arrive: std.f64.min(0.17, length * 0.4),
+        slide: note.slide * 100.0,
+        shake: note.shake,
+        length,
+        stop: at + length * 2.0 + 2.0,
+    })
+}
+
+/// The bend, in cents, at `t`. The slide holds, then falls straight to zero
+/// over the last three quarters of `arrive`; the swing grows over 0.18s from
+/// the slide's end and then decays with a 0.12s time constant from
+/// at + length * 0.85.
+///
+/// The TypeScript scheduled the swing as setValue, linearRamp and setTarget.
+/// When the note is so short that the decay would start before the ramp ends
+/// (only the shortest shaken notes), the schedule the browser gives is
+/// approximated here: the ramp runs until the decay's start, the decay runs
+/// until the ramp's end, and the value it reached is held from there. The
+/// difference is a fraction of a cent.
+fn Bend.cents(b: Bend, t: f64) -> f64 {
+    if t < b.at || t >= b.stop {
+        return 0.0
+    }
+    let out = 0.0
+    let hold = b.at + b.arrive * 0.25
+    let arrive = b.at + b.arrive
+    if b.slide != 0.0 && b.arrive > 0.0 {
+        if t < hold {
+            out = b.slide
+        } else if t < arrive {
+            out = b.slide * (arrive - t) / (arrive - hold)
+        }
+    }
+    if b.shake > 0.0 && b.arrive >= 0.0 {
+        let start = arrive
+        let end = start + 0.18
+        let decay = b.at + b.length * 0.85
+        if t > start {
+            let swing = if decay >= end {
+                // The ramp finishes, holds, and the decay runs from its own
+                // time: the ordinary shape.
+                if t < end {
+                    b.shake * (t - start) / (end - start)
+                } else if t < decay {
+                    b.shake
+                } else {
+                    b.shake * std.f64.exp(-(t - decay) / 0.12)
+                }
+            } else {
+                // Too short for that: ramp, decay, then hold the last value.
+                if t < decay {
+                    b.shake * (t - start) / (end - start)
+                } else if t < end {
+                    let held = b.shake * (decay - start) / (end - start)
+                    held * std.f64.exp(-(t - decay) / 0.12)
+                } else {
+                    let held = b.shake * (decay - start) / (end - start)
+                    held * std.f64.exp(-(end - decay) / 0.12)
+                }
+            }
+            // The swing oscillator starts at `start`, rising: sin of a 5.2 Hz
+            // turn. Its own tiny detune by the bend is left out: the phase it
+            // would add is a whisker of a cycle of a 5.2 Hz wobble.
+            out += swing * std.f64.sin(std.f64.TAU * 5.2 * (t - start))
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Panning
+// ---------------------------------------------------------------------------
+
+/// The note's equal-power pan (Web Audio spec §6.3.3), worked out once.
+/// Voices that reach the panner as one channel use the mono formula; voices
+/// whose hiss arrives as two use the stereo one, which passes a centred
+/// signal through untouched.
+@derive(Copy)
+priv struct Pan {
+    /// For a mono input: left = x * mono_l, right = x * mono_r.
+    mono_l: f64,
+    mono_r: f64,
+    /// For a stereo input: left = ll * l + lr * r, right = rl * l + rr * r.
+    ll: f64,
+    lr: f64,
+    rl: f64,
+    rr: f64,
+}
+
+priv fn pan_of(sound: raga.Sound, midi: f64) -> Pan {
+    let raw = if sound is .Thom {
+        0.0
+    } else {
+        (raga.chance(["pan", sound_str(sound), raga.dsp.js_number(midi)]) - 0.5) * 0.7
+    }
+    let p = std.f64.clamp(raw, -1.0, 1.0)
+    let (ll, lr, rl, rr): (f64, f64, f64, f64) = if p <= 0.0 {
+        let x = p + 1.0
+        (1.0, std.f64.cos(x * raga.dsp.HALF_PI), 0.0, std.f64.sin(x * raga.dsp.HALF_PI))
+    } else {
+        let x = p
+        (std.f64.cos(x * raga.dsp.HALF_PI), 0.0, std.f64.sin(x * raga.dsp.HALF_PI), 1.0)
+    }
+    let x = (p + 1.0) / 2.0
+    Pan {
+        mono_l: std.f64.cos(x * raga.dsp.HALF_PI),
+        mono_r: std.f64.sin(x * raga.dsp.HALF_PI),
+        ll,
+        lr,
+        rl,
+        rr,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A note being played
+// ---------------------------------------------------------------------------
+
+/// One bowl stroke: when it falls, and how loud it is beside the first.
+@derive(Copy)
+priv struct Stroke {
+    at: f64,
+    level: f64,
+}
+
+/// Everything a voice needs that is the same for all of its samples.
+priv struct Voice {
+    sample_rate: f64,
+    set: Settings,
+    pan: Pan,
+    /// The layer's gain, squared and doubled: straight to the output.
+    dry_gain: f64,
+    /// And, with the layer's send and the room's space, to the echo.
+    room_gain: f64,
+    bend: Option<Bend>,
+    /// Whether that note slides in from the one before.
+    sliding: bool,
+    /// The bowl's roll, the first stroke first.
+    strokes: Vec<Stroke>,
+    /// How far into the hiss buffer this note's noise starts.
+    hiss_at: f64,
+}
+
+/// A gain that rises, holds and falls, as the TypeScript's `envelope()`.
+/// Returns the curve and when it is silent.
+priv fn envelope(at: f64, attack: f64, hold: f64, release: f64, gain: f64) -> (raga.dsp.Autom, f64) {
+    let a = raga.dsp.autom(0.0)
+    a.hold(at, 0.0)
+    a.linear(at + attack, gain)
+    a.hold(at + attack + hold, gain)
+    let end = at + attack + hold + release
+    if gain > 0.0 {
+        a.exponential(end, gain * 0.001)
+    } else {
+        a.hold(end, 0.0)
+    }
+    (a, end)
+}
+
+/// The pitch bend a voice's oscillators follow, if the note has one.
+priv fn bend_cents(v: Voice, t: f64) -> f64 {
+    if v.bend is .Some(b) {
+        return b.cents(t)
+    }
+    0.0
+}
+
+/// The detune factor for one sample: 2 ** (cents / 1200), or 1 when there is
+/// nothing to bend, which is most notes.
+priv fn detune_of(v: Voice, t: f64, cents: f64) -> f64 {
+    let all = cents + bend_cents(v, t)
+    if all == 0.0 {
+        return 1.0
+    }
+    std.f64.exp2(all / 1200.0)
+}
+
+// ---------------------------------------------------------------------------
+// Voices
+// ---------------------------------------------------------------------------
+
+/// The frames a voice runs over: from the note's start until its last source
+/// stops at end + 0.05.
+fn span(at: f64, end: f64, sr: f64) -> (u64, u64) {
+    (std.f64.floor(at * sr).to_u64(), std.f64.ceil((end + 0.05) * sr).to_u64())
+}
+
+/// A pad: three oscillators under a filter that opens and closes, drifting
+/// in pitch as an old tape does.
+priv fn pad(mut mix: Mix, v: Voice, at: f64, length: f64, gain: f64, f: f64) {
+    let sr = v.sample_rate
+    let (env, end) = envelope(at, std.f64.min(1.8, length * 0.35), length * 0.5, length * 0.55, gain)
+    let open = 1500.0 - v.set.warmth * 900.0
+    let sweep = raga.dsp.autom(open * 0.5)
+    sweep.hold(at, open * 0.5)
+    sweep.linear(at + length * 0.45, open)
+    sweep.linear(end, open * 0.5)
+    let q = 0.6
+    let spread = 5.0 + v.set.odd * 9.0
+    let (from, to) = span(at, end, sr)
+    let seed = from - (from % 16u64)
+    let low = raga.dsp.lowpass(sr, sweep.at(seed.to_f64() / sr), q)
+    let high_at = raga.dsp.lowpass(sr, sweep.at((seed + 16u64).to_f64() / sr), q)
+    let high = raga.dsp.biquad(low)
+    let a = raga.dsp.osc()
+    let b = raga.dsp.osc()
+    let tri = raga.dsp.osc()
+    let drift = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let bend = bend_cents(v, t)
+        // The slightly odd part: one slow sine moves all three together.
+        let wobble = drift.sine(0.23, sr) * (v.set.odd * 9.0)
+        let cents = bend + wobble
+        let up = std.f64.exp2((cents + spread) / 1200.0)
+        let down = std.f64.exp2((cents - spread) / 1200.0)
+        let half = std.f64.exp2(cents / 1200.0)
+        let input = a.saw(f * up, sr) + b.saw(f * down, sr) + tri.triangle(f * 0.5 * half, sr)
+        // The filter sweeps: coefficients are computed at the head of every
+        // 16 frames and blended between, as a browser retunes its filter
+        // once a render block.
+        if i % 16u64 == 0u64 {
+            low = raga.dsp.lowpass(sr, sweep.at(t), q)
+            high_at = raga.dsp.lowpass(sr, sweep.at((i + 16u64).to_f64() / sr), q)
+        }
+        let part = (i % 16u64).to_f64() / 16.0
+        high.blend(low, high_at, part)
+        let out = high.push(input) * env.at(t)
+        mix.add(i, out * v.pan.mono_l, out * v.pan.mono_r, v.dry_gain, v.room_gain)
+        i += 1
+    }
+}
+
+/// A tap on the drum's dry head: a triangle with a burst of breath.
+priv fn tap(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64, f: f64) {
+    let _ = length
+    let sr = v.sample_rate
+    let (env, end) = envelope(at, 0.002, 0.0, 0.11, gain)
+    let (from, to) = span(at, end, sr)
+    let breath = hiss_of(v, air.len() / 2u64, 1900.0, 0.8, at, end + 0.05, 1.0)
+    let tone = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let (bl, br) = breath.at(i, air)
+        let plain = tone.triangle(f, sr)
+        let g = env.at(t)
+        let left = (plain + bl) * g
+        let right = (plain + br) * g
+        mix.add(
+            i,
+            left * v.pan.ll + right * v.pan.lr,
+            left * v.pan.rl + right * v.pan.rr,
+            v.dry_gain,
+            v.room_gain,
+        )
+        i += 1
+    }
+}
+
+/// A tanpura: a string over a curved bridge, its overtones opening and
+/// closing as it rings.
+priv fn tanpura(mut mix: Mix, v: Voice, at: f64, length: f64, gain: f64, f: f64) {
+    let sr = v.sample_rate
+    let ring = std.f64.max(3.0, length)
+    let (env, end) = envelope(at, 0.03, 0.1, ring, gain)
+    let sweep = raga.dsp.autom(f * 3.0)
+    sweep.hold(at, f * 3.0)
+    sweep.linear(at + 0.7, std.f64.min(3800.0, f * 12.0))
+    sweep.exponential(end, f * 3.0)
+    let q = 5.0
+    let (from, to) = span(at, end, sr)
+    let seed = from - (from % 16u64)
+    let low = raga.dsp.lowpass(sr, sweep.at(seed.to_f64() / sr), q)
+    let high_at = raga.dsp.lowpass(sr, sweep.at((seed + 16u64).to_f64() / sr), q)
+    let high = raga.dsp.biquad(low)
+    let up = raga.dsp.osc()
+    let down = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let bend = bend_cents(v, t)
+        let plus = f * std.f64.exp2((bend + 2.0) / 1200.0)
+        let minus = f * std.f64.exp2((bend - 2.0) / 1200.0)
+        let input = up.saw(plus, sr) + down.saw(minus, sr)
+        if i % 16u64 == 0u64 {
+            low = raga.dsp.lowpass(sr, sweep.at(t), q)
+            high_at = raga.dsp.lowpass(sr, sweep.at((i + 16u64).to_f64() / sr), q)
+        }
+        let part = (i % 16u64).to_f64() / 16.0
+        high.blend(low, high_at, part)
+        let out = high.push(input) * env.at(t)
+        mix.add(i, out * v.pan.mono_l, out * v.pan.mono_r, v.dry_gain, v.room_gain)
+        i += 1
+    }
+}
+
+/// A flute: breath around a tone, with the octave humming under it.
+priv fn flute(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64, f: f64) {
+    let sr = v.sample_rate
+    let (env, end) = envelope(at, 0.06, length * 0.65, std.f64.max(0.18, length * 0.3), gain)
+    let (from, to) = span(at, end, sr)
+    let breath = hiss_of(v, air.len() / 2u64, std.f64.min(6000.0, f * 2.0), 2.0, at, end + 0.05, 0.07)
+    let over = raga.dsp.osc()
+    let tone = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let (bl, br) = breath.at(i, air)
+        let bend = bend_cents(v, t)
+        let plain = over.sine(f * 2.0 * std.f64.exp2(bend / 1200.0), sr) * 0.16 + tone.triangle(f * std.f64.exp2(bend / 1200.0), sr)
+        let g = env.at(t)
+        let left = (plain + bl) * g
+        let right = (plain + br) * g
+        mix.add(
+            i,
+            left * v.pan.ll + right * v.pan.lr,
+            left * v.pan.rl + right * v.pan.rr,
+            v.dry_gain,
+            v.room_gain,
+        )
+        i += 1
+    }
+}
+
+/// A clean electric guitar, plucked softly with the finger.
+priv fn guitar(
+    mut mix: Mix,
+    v: Voice,
+    mut plucks: Vec<Option<raga.strings.Pluck>>,
+    faster: [f64],
+    at: f64,
+    length: f64,
+    gain: f64,
+    f: f64,
+) {
+    let sr = v.sample_rate
+    // One string is worked out for every three semitones, as the TypeScript's
+    // cache held them for the page.
+    let midi = 69.0 + 12.0 * std.f64.log2(f / 440.0)
+    let near = std.f64.round(midi / 3.0) * 3.0
+    let idx = near.to_u64() / 3u64
+    if plucks.len() <= idx {
+        plucks.reserve(idx + 1u64 - plucks.len())
+        while plucks.len() <= idx {
+            plucks.push(.None)
+        }
+    }
+    if plucks[idx] is .None {
+        plucks[idx] = .Some(raga.strings.pluck(midi, sr))
+    }
+    let (env, end) = envelope(at, if v.sliding { 0.03 } else { 0.012 }, std.f64.max(0.7, length), 0.35, gain)
+    let (from, to) = span(at, end, sr)
+    let lp = raga.dsp.biquad(raga.dsp.lowpass(sr, 2200.0, 0.4))
+    if plucks[idx] is .Some(pl) {
+        let speed = f / pl.hertz
+        let wave = pl.wave
+        let frames = wave.len()
+        let pos = if v.sliding { std.f64.floor(0.045 * sr) } else { 0.0 }
+        let i = from
+        while i < to {
+            let t = i.to_f64() / sr
+            // The bend plays the recording faster or slower: the WaveShaper
+            // clamps its input, so the speed never falls below half.
+            let rate = speed + speed * raga.dsp.shape(faster, bend_cents(v, t) / 1200.0)
+            let plain = 0.0
+            if pos < frames.to_f64() {
+                let whole = pos.to_u64()
+                plain = wave[whole].to_f64()
+                if whole + 1u64 < frames {
+                    let next = wave[whole + 1u64].to_f64()
+                    plain = plain + (next - plain) * (pos - whole.to_f64())
+                }
+            }
+            pos = pos + rate
+            let out = lp.push(plain) * env.at(t)
+            mix.add(i, out * v.pan.mono_l, out * v.pan.mono_r, v.dry_gain, v.room_gain)
+            i += 1
+        }
+    }
+}
+
+/// The drum's low head, pressed as it is struck.
+priv fn thom(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64, f: f64) {
+    let _ = length
+    let sr = v.sample_rate
+    let (env, end) = envelope(at, 0.003, 0.05, 0.38, gain)
+    let (sub, _) = envelope(at, 0.001, 0.0, 0.03, 0.7)
+    let (from, to) = span(at, end, sr)
+    let breath = hiss_of(v, air.len() / 2u64, 800.0, 0.7, at, end + 0.05, 1.0)
+    let bend_in = raga.dsp.autom(f * 2.6)
+    bend_in.hold(at, f * 2.6)
+    bend_in.exponential(at + 0.09, f)
+    let tone = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let (bl, br) = breath.at(i, air)
+        let plain = tone.triangle(bend_in.at(t) * std.f64.exp2(bend_cents(v, t) / 1200.0), sr)
+        let g = env.at(t)
+        let s = sub.at(t)
+        let left = (plain + bl * s) * g
+        let right = (plain + br * s) * g
+        mix.add(
+            i,
+            left * v.pan.ll + right * v.pan.lr,
+            left * v.pan.rl + right * v.pan.rr,
+            v.dry_gain,
+            v.room_gain,
+        )
+        i += 1
+    }
+}
+
+/// The drum's high head, tuned to Sa.
+priv fn nam(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64, f: f64) {
+    let _ = length
+    let sr = v.sample_rate
+    let (env, end) = envelope(at, 0.002, 0.0, 0.42, gain)
+    let (sub, _) = envelope(at, 0.001, 0.0, 0.025, 0.6)
+    let (from, to) = span(at, end, sr)
+    let breath = hiss_of(v, air.len() / 2u64, 2600.0, 0.8, at, end + 0.05, 1.0)
+    let first = raga.dsp.osc()
+    let second = raga.dsp.osc()
+    let third = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let (bl, br) = breath.at(i, air)
+        let bend = bend_cents(v, t)
+        let base = std.f64.exp2(bend / 1200.0)
+        let plain = first.sine(f * base, sr)
+            + second.sine(f * 2.0 * base, sr) * 0.5
+            + third.sine(f * 3.0 * base, sr) * 0.2
+        let g = env.at(t)
+        let s = sub.at(t)
+        let left = (plain + bl * s) * g
+        let right = (plain + br * s) * g
+        mix.add(
+            i,
+            left * v.pan.ll + right * v.pan.lr,
+            left * v.pan.rl + right * v.pan.rr,
+            v.dry_gain,
+            v.room_gain,
+        )
+        i += 1
+    }
+}
+
+/// A voice's breath or strike: the shared noise buffer running through a
+/// bandpass, as an `AudioBufferSourceNode` on loop through one.
+priv struct Hiss {
+    left: raga.dsp.Biquad,
+    right: raga.dsp.Biquad,
+    /// First frame of the noise buffer to read.
+    offset: u64,
+    /// Frames of the piece it plays between: [from, to).
+    from: u64,
+    to: u64,
+    /// Frames in the noise buffer: it loops.
+    air_frames: u64,
+    /// How loud it is under its envelope: 1, or a quieter gain.
+    level: f64,
+}
+
+priv fn hiss_of(v: Voice, air_frames: u64, frequency: f64, q: f64, from: f64, to: f64, level: f64) -> Hiss {
+    let sr = v.sample_rate
+    let c = raga.dsp.bandpass(sr, frequency, q)
+    Hiss {
+        left: raga.dsp.biquad(c),
+        right: raga.dsp.biquad(c),
+        offset: std.f64.floor(v.hiss_at * sr).to_u64(),
+        from: std.f64.floor(from * sr).to_u64(),
+        to: std.f64.ceil(to * sr).to_u64(),
+        air_frames,
+        level,
+    }
+}
+
+/// The hiss at frame `i`, or silence when its source is not running. The
+/// bandpass still rings through the silence after the source stops, as the
+/// browser's does.
+priv fn Hiss.at(mut h: Hiss, i: u64, air: [f32]) -> (f64, f64) {
+    let left = 0.0
+    let right = 0.0
+    if i >= h.from && i < h.to && h.air_frames > 0u64 {
+        let j = h.offset + (i - h.from)
+        j = j % h.air_frames
+        left = air[2u64 * j].to_f64()
+        right = air[2u64 * j + 1u64].to_f64()
+    }
+    (h.left.push(left) * h.level, h.right.push(right) * h.level)
+}
+// ---------------------------------------------------------------------------
+// Voices for the bowl
+// ---------------------------------------------------------------------------
+
+/// A china bowl with water in it, struck with a stick, and struck again if
+/// the note has a roll. One tone runs through every stroke; the overtones
+/// and the strike's hiss are fresh for each.
+priv fn bowl(mut mix: Mix, v: Voice, air: [f32], at: f64, length: f64, gain: f64, f: f64) {
+    let sr = v.sample_rate
+    let ring = std.f64.max(0.9, length * 0.9)
+    let n = v.strokes.len()
+    if n == 0u64 {
+        return
+    }
+    // The shared gain: up to each stroke, then away toward the next, dying
+    // right out after the last.
+    let node = raga.dsp.autom(0.0)
+    node.hold(at, 0.0)
+    let loud = 0.0
+    let j = 0u64
+    while j < n {
+        let s = v.strokes[j]
+        loud = std.f64.min(1.0, std.f64.hypot(loud, s.level))
+        node.linear(s.at + 0.002, gain * loud)
+        let last = j + 1u64 == n
+        let decayed = loud
+        if !last {
+            decayed = loud * std.f64.pow(0.001, (v.strokes[j + 1u64].at - s.at) / ring)
+        }
+        let until = if last {
+            s.at + if n == 1u64 { ring } else { 0.9 }
+        } else {
+            v.strokes[j + 1u64].at
+        }
+        let target = if last { gain * loud * 0.001 } else { gain * decayed }
+        node.exponential(until, target)
+        loud = decayed
+        j += 1
+    }
+    let end = v.strokes[n - 1u64].at + if n == 1u64 { ring } else { 0.9 }
+
+    // The one tone: a sine through the gain above, from the first stroke.
+    let (from, to) = span(at, end, sr)
+    let fundamental = raga.dsp.osc()
+    let i = from
+    while i < to {
+        let t = i.to_f64() / sr
+        let out = fundamental.sine(f * std.f64.exp2(bend_cents(v, t) / 1200.0), sr) * node.at(t)
+        mix.add(
+            i,
+            out * v.pan.ll + out * v.pan.lr,
+            out * v.pan.rl + out * v.pan.rr,
+            v.dry_gain,
+            v.room_gain,
+        )
+        i += 1
+    }
+
+    // The overtones, which are not in tune with the bowl and die away first.
+    let ratios: [f64] = [2.71, 5.15, 8.2]
+    let levels: [f64] = [0.3, 0.16, 0.07]
+    let parts: [f64] = [0.35, 0.16, 0.08]
+    let j = 0u64
+    while j < n {
+        let s = v.strokes[j]
+        let window = if j == 0u64 { ring } else { 0.9 }
+        let k = 0u64
+        while k < 3u64 {
+            let (env, tone_end) = envelope(s.at, 0.001, 0.0, window * parts[k], levels[k] * s.level * gain)
+            let (t_from, t_to) = span(s.at, tone_end, sr)
+            let tone = raga.dsp.osc()
+            let i = t_from
+            while i < t_to {
+                let t = i.to_f64() / sr
+                let out = tone.sine(f * ratios[k] * std.f64.exp2(bend_cents(v, t) / 1200.0), sr) * env.at(t)
+                mix.add(
+                    i,
+                    out * v.pan.ll + out * v.pan.lr,
+                    out * v.pan.rl + out * v.pan.rr,
+                    v.dry_gain,
+                    v.room_gain,
+                )
+                i += 1
+            }
+            k += 1
+        }
+        // The stick on the bowl: a short breath of noise, with its own quick
+        // envelope beside the fundamental's.
+        let (sub, _) = envelope(s.at, 0.001, 0.0, 0.018, 0.35 * s.level * gain)
+        let breath = hiss_of(v, air.len() / 2u64, 3800.0, 0.8, s.at, s.at + 0.07, 1.0)
+        let (h_from, h_to) = span(s.at, s.at + 0.02, sr)
+        let i = h_from
+        while i < h_to {
+            let t = i.to_f64() / sr
+            let (bl, br) = breath.at(i, air)
+            let scale = sub.at(t)
+            let left = bl * scale
+            let right = br * scale
+            mix.add(
+                i,
+                left * v.pan.ll + right * v.pan.lr,
+                left * v.pan.rl + right * v.pan.rr,
+                v.dry_gain,
+                v.room_gain,
+            )
+            i += 1
+        }
+        j += 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The whole lot
+// ---------------------------------------------------------------------------
+
+/// Plays every note that falls inside `seconds` into the two paths, as the
+/// TypeScript's `writePiece` drove `Synth.play` with `when` at zero and the
+/// clock at the beginning: the same note always lands in the same place.
+pub fn play_all(notes: [raga.Note], seconds: f64, sample_rate: u32, set: Settings) -> Mix {
+    let sr = sample_rate.to_f64()
+    let frames = std.f64.round(seconds * sr).to_u64()
+    let dry: Vec<f32> = []
+    let room: Vec<f32> = []
+    let fill: u64 = 0
+    while fill < 2u64 * frames {
+        dry.push(0.0f32)
+        room.push(0.0f32)
+        fill += 1
+    }
+    let mix = Mix { dry, room, frames, sample_rate: sr }
+    let air = raga.dsp.air_buffer(5.0, sr)
+    let faster = raga.dsp.faster_curve()
+    let plucks: Vec<Option<raga.strings.Pluck>> = []
+    let played: u64 = 0
+    for note in notes {
+        if note.at * 0.37 >= seconds {
+            continue
+        }
+        // A hair early or late, as hands are, but always the same for the
+        // same note. The pad does not count.
+        let human = 0.0
+        if note.sound is .Pad {
+            // The pad does not count.
+        } else {
+            human = raga.chance(["human", raga.dsp.js_number(played.to_f64())]) * 0.014
+            played += 1
+        }
+        let at = std.f64.max(0.0, note.at * 0.37 + human)
+        let length = note.length * 0.37
+        let gain = note.gain * level(note.sound)
+        if gain <= 0.0 {
+            continue
+        }
+        let f = raga.dsp.hertz(note.midi)
+        let base = match note.layer {
+            .Background => set.background,
+            .Beats => set.beats,
+            .Moments => set.moments,
+        }
+        // Squared, so that the sliders feel even to the ear.
+        let layer_gain = base * base * 2.0
+        // Drums need less echo than the rest, or they blur.
+        let send = if note.layer is .Beats { 0.2 } else { 1.0 }
+        let strokes: Vec<Stroke> = []
+        strokes.push(Stroke { at, level: 1.0 })
+        let k = 0u64
+        while k < note.roll.len() {
+            strokes.push(Stroke {
+                at: at + (k.to_f64() + 1.0) * 0.5 * 0.37,
+                level: note.roll[k],
+            })
+            k += 1
+        }
+        let v = Voice {
+            sample_rate: sr,
+            set,
+            pan: pan_of(note.sound, note.midi),
+            dry_gain: layer_gain,
+            room_gain: layer_gain * send * set.space * 0.55,
+            bend: bend_of(note, at, length),
+            sliding: note.slide != 0.0,
+            strokes,
+            hiss_at: raga.chance(["hiss", raga.dsp.js_number(played.to_f64())]) * 4.0,
+        }
+        match note.sound {
+            .Pad => pad(mut mix, v, at, length, gain, f),
+            .Tap => tap(mut mix, v, air, at, length, gain, f),
+            .Tanpura => tanpura(mut mix, v, at, length, gain, f),
+            .Flute => flute(mut mix, v, air, at, length, gain, f),
+            .Thom => thom(mut mix, v, air, at, length, gain, f),
+            .Nam => nam(mut mix, v, air, at, length, gain, f),
+            .Guitar => guitar(mut mix, v, mut plucks, faster, at, length, gain, f),
+            .Bowl => bowl(mut mix, v, air, at, length, gain, f),
+        }
+    }
+    mix
+}

@@ -60,6 +60,7 @@ pub fn note(layer: Layer, sound: Sound, midi: f64, at: f64, length: f64, gain: f
 }
 
 /// What `carnatic` plays for. A recital always uses a plain day: `{ night: false, hard: false, alive: 1 }`.
+@derive(Copy)
 pub struct Scene {
     /// Thins the drum out, and leaves out the pad under the tanpura.
     pub night: bool,
@@ -74,6 +75,7 @@ pub fn day() -> Scene {
     Scene { night: false, hard: false, alive: 1.0 }
 }
 
+@derive(Copy)
 pub struct FluteSettings {
     /// 0 to 1: how often the wandering flute plays by day.
     pub density: f64,

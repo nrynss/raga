@@ -1,0 +1,96 @@
+namespace raga.strings
+
+// Parity and behaviour tests for the plucked string. The reference samples
+// come from `scratch/pluck_ref.js`, a plain-Node run of the TypeScript's
+// `pluckString` with the browser's buffer swapped for a Float32Array.
+
+test "a plucked string matches the TypeScript's recording" {
+    let p = pluck(60.0, 48000.0)
+    // round(48000 / 261.6256 - 0.36) = 183 samples of loop at 48000/(183.36).
+    assert p.hertz == 261.78010471204186
+    assert p.wave.len() == 192000u64
+    // The first six samples of the recording.
+    let first: [f64] = [-0.56821829080581665, -0.66666710376739502, -0.63495969772338867, -0.47212430834770203, -0.30701759457588196, -0.33801341056823730]
+    let i = 0u64
+    while i < 6u64 {
+        assert std.f64.abs(p.wave[i].to_f64() - first[i]) < 0.000001
+        i += 1
+    }
+    // Four samples a second in, where the ring has settled.
+    let at_one: [f64] = [0.043149590492248535, 0.042160950601100922, 0.041266337037086487, 0.040440630167722702]
+    let i = 0u64
+    while i < 4u64 {
+        assert std.f64.abs(p.wave[48000u64 + i].to_f64() - at_one[i]) < 0.000001
+        i += 1
+    }
+    // It rings loud at first and dies away, a thousandth by its RING.
+    let bucket: Vec<f64> = []
+    bucket.push(0.0)
+    bucket.push(0.0)
+    bucket.push(0.0)
+    let i = 0u64
+    while i < p.wave.len() {
+        let v = p.wave[i].to_f64()
+        let s = if i < 48000u64 {
+            0u64
+        } else if i < 96000u64 {
+            1u64
+        } else {
+            2u64
+        }
+        bucket[s] = bucket[s] + v * v
+        i += 1
+    }
+    assert std.f64.abs(bucket[0] - 2042.46180) < 0.5
+    assert std.f64.abs(bucket[1] - 21.7288947) < 0.1
+    assert std.f64.abs(bucket[2] - 0.283652283) < 0.05
+    // tanh keeps every sample inside the range, and the tail is silence.
+    let peak = 0.0
+    let i = 0u64
+    while i < p.wave.len() {
+        let v = p.wave[i].to_f64()
+        assert std.f64.is_finite(v)
+        peak = std.f64.max(peak, std.f64.abs(v))
+        i += 1
+    }
+    assert peak > 0.94 && peak < 1.0
+    // The tail multiplies the last 0.3 seconds down to silence: the final
+// sample is 0, and the ones just before are already almost nothing.
+    assert p.wave[191999u64] == 0.0f32
+    assert std.f64.abs(p.wave[191998u64].to_f64() - -3.567067086152065e-09) < 0.000000000001
+    assert std.f64.abs(p.wave[191996u64].to_f64() - -1.3524891429028685e-08) < 0.000000000001
+}
+
+test "one string is worked out for every three semitones" {
+    // Notes inside one span share the string, so they share the recording.
+    let base = pluck(60.0, 48000.0)
+    let above = pluck(61.0, 48000.0)
+    assert above.hertz == base.hertz
+    assert above.wave[0u64] == base.wave[0u64]
+    assert above.wave[100000u64] == base.wave[100000u64]
+    // Notes a span apart get their own string, near the pitch asked for.
+    let higher = pluck(63.0, 48000.0)
+    assert higher.hertz != base.hertz
+    let wanted = raga.dsp.hertz(63.0)
+    assert std.f64.abs(higher.hertz - wanted) < wanted * 0.01
+    // The middle A and the octave below are both a hair flat of round,
+    // as the loop length rounds them.
+    let a = pluck(69.0, 48000.0)
+    assert a.hertz == 438.91733723482076
+    let low = pluck(48.0, 48000.0)
+    assert low.hertz == 130.66202090592333
+}
+
+test "the same note always gives the same string" {
+    let first = pluck(72.0, 48000.0)
+    let again = pluck(72.0, 48000.0)
+    assert first.hertz == again.hertz
+    assert first.wave.len() == again.wave.len()
+    let i = 0u64
+    while i < first.wave.len() {
+        assert first.wave[i] == again.wave[i]
+        i += 1
+    }
+    // Same note, same samples, all the way down.
+    assert first.wave[191999u64] == again.wave[191999u64]
+}

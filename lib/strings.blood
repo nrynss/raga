@@ -1,0 +1,108 @@
+namespace raga.strings
+
+// A plucked string, worked out sample by sample: one wave runs round a loop,
+// and dulls as it goes. The TypeScript's `strings.ts`, Web Audio's buffer
+// swapped for a plain `Vec<f32>`.
+
+/// Seconds until it is a thousandth as loud.
+priv const RING: f64 = 3.4
+/// 0 to 0.5: how fast the high overtones die away.
+priv const DULL: f64 = 0.36
+/// The finger is soft: overtones above this many hertz are weaker from the start.
+priv const SOFT_ABOVE: f64 = 1700.0
+/// Where along the string it is plucked.
+priv const PLACE: f64 = 0.27
+priv const SECONDS: f64 = 4.0
+/// One string is worked out for every so many semitones; those between are
+/// played faster or slower.
+priv const APART: f64 = 3.0
+/// The same overtones go into every string, whatever its size.
+priv const TOP_HERTZ: f64 = 9000.0
+
+/// A plucked string's recording: `wave` holds the mono samples at
+/// `sample_rate`, and `hertz` is the pitch it has when played at its own speed.
+pub struct Pluck {
+    pub wave: Vec<f32>,
+    pub hertz: f64,
+}
+
+/// The string nearest this MIDI note number, worked out for `sample_rate` a
+/// second: one is made for every `APART` semitones, as the TypeScript's
+/// `pluckOf` reached for from its cache.
+pub fn pluck(midi: f64, sample_rate: f64) -> Pluck {
+    let near = std.f64.round(midi / APART) * APART
+    pluck_string(raga.dsp.hertz(near), sample_rate)
+}
+
+/// One string, worked out for `sample_rate` a second, tuned to `wanted`.
+priv fn pluck_string(wanted: f64, rate: f64) -> Pluck {
+    let loop_len = std.f64.round(rate / wanted - DULL)
+    // Averaging two samples delays the wave by a part of one.
+    let hertz = rate / (loop_len + DULL)
+    let keep = std.f64.pow(0.001, 1.0 / (hertz * RING))
+
+    // Every string starts with the same overtones, or neighbouring notes
+    // would sound like different guitars. Each sample holds an f32, so each
+    // addition rounds as the TypeScript's Float32Array did.
+    let len = loop_len.to_u64()
+    let wave: Vec<f32> = []
+    let zero: u64 = 0
+    while zero < len {
+        wave.push(0.0f32)
+        zero += 1
+    }
+    let n: u64 = 1
+    while n.to_f64() < loop_len * 0.5 && n.to_f64() * hertz < TOP_HERTZ {
+        let turn = std.f64.TAU * n.to_f64() / loop_len
+        // A string plucked at one place lacks the overtones that stand still
+        // there, and a soft finger leaves out the high ones.
+        let level = std.f64.abs(std.f64.sin(std.f64.PI * n.to_f64() * PLACE)) / std.f64.hypot(1.0, n.to_f64() * hertz / SOFT_ABOVE)
+        let phase = std.f64.TAU * raga.chance(["string", raga.dsp.js_number(n.to_f64())])
+        let i: u64 = 0
+        while i < len {
+            let sum = wave[i].to_f64() + level * std.f64.sin(turn * i.to_f64() + phase)
+            wave[i] = sum.to_f32()
+            i += 1
+        }
+        n += 1
+    }
+    let power = 0.0
+    let i: u64 = 0
+    while i < len {
+        let v = wave[i].to_f64()
+        power += v * v
+        i += 1
+    }
+    let loud = std.f64.sqrt(power / loop_len)
+    let scaled = 0.4 / loud
+    let i: u64 = 0
+    while i < len {
+        wave[i] = (wave[i].to_f64() * scaled).to_f32()
+        i += 1
+    }
+
+    // The recording itself: the loop runs round, dulled a little each lap.
+    let out_len = std.f64.floor(SECONDS * rate).to_u64()
+    let out: Vec<f32> = []
+    let before = 0.0
+    let at: u64 = 0
+    let i: u64 = 0
+    while i < out_len {
+        let now = wave[at].to_f64()
+        wave[at] = (keep * ((1.0 - DULL) * now + DULL * before)).to_f32()
+        before = now
+        at = if at + 1u64 == len { 0u64 } else { at + 1u64 }
+        // Evens out the pluck a little against the ring after it.
+        out.push(std.f64.tanh(now * 1.5).to_f32())
+        i += 1
+    }
+    // Ends in silence, and not in a click.
+    let tail = std.f64.floor(rate * 0.3).to_u64()
+    let k: u64 = 0
+    while k < tail {
+        let idx = out_len - 1u64 - k
+        out[idx] = (out[idx].to_f64() * (k.to_f64() / tail.to_f64())).to_f32()
+        k += 1
+    }
+    Pluck { wave: out, hertz }
+}
