@@ -104,38 +104,52 @@ function loadWasm() {
   });
 }
 
+/**
+ * The arguments of one piece call: the raga id as (ptr, len), the seed, then
+ * the two lead ids as (ptr, len) each. `free()` releases the three strings.
+ */
 function pieceArgs(s = spec) {
-  return [...strArg(s.ragaId), s.seed >>> 0, ...strArg(s.a), ...strArg(s.b)];
+  const raga = strArg(s.ragaId);
+  const a = strArg(s.a);
+  const b = strArg(s.b);
+  return {
+    args: [...raga, s.seed >>> 0, ...a, ...b],
+    free() {
+      free(raga[0], raga[1]);
+      free(a[0], a[1]);
+      free(b[0], b[1]);
+    },
+  };
 }
 
 function callPiece(lenFn, fn, s = spec) {
-  const args = pieceArgs(s);
+  const call = pieceArgs(s);
   try {
-    const cap = lenFn(...args) >>> 0;
+    const cap = lenFn(...call.args) >>> 0;
     const ptr = alloc(cap);
     try {
-      const got = fn(...args, ptr, cap) >>> 0;
+      const got = fn(...call.args, ptr, cap) >>> 0;
       if (got === 0 || got > cap) throw new Error("the wasm gave no answer");
       return dec.decode(new Uint8Array(wasm.memory.buffer, ptr, got));
     } finally {
       free(ptr, cap);
     }
   } finally {
-    for (let i = 0; i < args.length; i += 2) free(args[i], args[i + 1]);
+    call.free();
   }
 }
 
 function render(s = spec) {
-  const args = pieceArgs(s);
+  const call = pieceArgs(s);
   let ptr = 0;
   let bytes = 0;
   try {
-    const frames = wasm.raga_piece_frames(...args) >>> 0;
+    const frames = wasm.raga_piece_frames(...call.args) >>> 0;
     if (frames === 0) throw new Error("the piece has no length");
     bytes = frames * 8; // stereo f32
     ptr = alloc(bytes);
     // `mut out: [f32]` takes the element count, not the byte count.
-    const got = wasm.raga_piece_render(...args, ptr, frames * 2) >>> 0;
+    const got = wasm.raga_piece_render(...call.args, ptr, frames * 2) >>> 0;
     if (got !== frames) throw new Error(`the wasm rendered ${got} of ${frames} frames`);
     // De-interleave into an AudioBuffer while the view is fresh.
     const audio = new AudioBuffer({ length: frames, numberOfChannels: 2, sampleRate: SAMPLE_RATE });
@@ -153,6 +167,7 @@ function render(s = spec) {
     return audio;
   } finally {
     if (ptr !== 0) free(ptr, bytes);
+    call.free();
   }
 }
 
@@ -292,10 +307,19 @@ for (const choice of [ragaChoice, pairChoice]) choice.addEventListener("change",
   if (playing) startSound(ensureRendered(), 0);
 });
 
+let dealing = false;
+
 setInterval(() => {
-  if (playing && meta && position() >= meta.seconds) {
+  if (!dealing && playing && meta && position() >= meta.seconds) {
+    dealing = true;
     deal();
-    inAClick("Making the next piece…", () => startSound(ensureRendered(), 0));
+    inAClick("Making the next piece…", () => {
+      startSound(ensureRendered(), 0);
+      show(true);
+    }).then((ok) => {
+      dealing = false;
+      if (!ok) show(false);
+    });
   }
 }, TICK_MS);
 
