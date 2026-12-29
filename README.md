@@ -63,6 +63,18 @@ contract, the source and its Apache-2.0 licence). The page needs no framework an
 with inline CSS, base64 fonts and inline SVG (the swara ladder, the magic eye, the quarter-circle tuning meter, the cane-weave grille) and a
 small ES module, both served by the Blood server.
 
+## Deploy
+
+The live receiver is at [raga.nryn.dev](https://raga.nryn.dev). It runs in Docker on a Hetzner VPS, behind Traefik with a Cloudflare-proxied DNS record. Build the binary and wasm, then the image:
+
+```bash
+blood build raga.wasm --target wasm32-unknown-unknown --emit cdylib -o web/raga.wasm
+blood build server -o bin/raga-server
+docker build --platform linux/amd64 -t raga:<tag> .
+```
+
+On the host, copy the build context to `/srv/raga`, build the image there, and run `IMAGE=raga:<tag> /srv/raga/deploy/docker-run.sh`. The script caps memory at 256 MiB, runs as uid 65532 with a read-only root and no capabilities, and joins the `proxy` network behind Traefik. The server listens on all interfaces inside the container.
+
 `evidence.json` and `openapi.yaml` are the nasca contract of the server. Regenerate them after changing a route:
 
 ```bash
@@ -113,6 +125,7 @@ nasca assemble
 | `web/page.js` | The receiver's logic: wasm loading, worker render queue and gapless pre-render, tuning dial, transport, seek, tala eye, URL and WAV |
 | `PRODUCT.md`, `DESIGN.md` | The product truth and the visual system of The Valve Set |
 | `scripts/verify-wasm.mjs` | Checks the built wasm from Node: lists, a whole piece, its notes, its WAV |
+| `Dockerfile`, `deploy/docker-run.sh` | Container image and host run script for raga.nryn.dev |
 | `openapi.yaml`, `evidence.json` | The API contract and its source evidence, written by nasca |
 
 The wasm is stateless: every call carries the raga id, seed and two lead ids, and answers through a buffer the
