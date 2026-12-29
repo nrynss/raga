@@ -1,24 +1,27 @@
 namespace raga
 
-// One place that deals a piece from ids and a seed, and describes it as JSON:
-// the page asks the wasm for it, the server answers its API with it.
+// One place that deals a piece from ids and a seed, and describes it:
+// the page asks the wasm for its JSON, the server returns the views as JSON itself.
 
+/// One raga as the page and the API show it: its id, name, and both lines in notation.
 @derive(std.Json)
-pub struct RagaJson {
+pub struct RagaView {
     pub id: str,
     pub name: str,
     pub up: str,
     pub down: str,
 }
 
+/// A pair of lead instruments as the page's select lists them.
 @derive(std.Json)
-pub struct PairJson {
+pub struct PairView {
     pub id: str,
     pub label: str,
 }
 
+/// One dealt piece as the page and the API show it.
 @derive(std.Json)
-pub struct PieceJson {
+pub struct PieceView {
     pub raga: str,
     pub name: str,
     /// The display names of the two leads, first opener first.
@@ -43,55 +46,63 @@ pub fn piece_for(raga_id: str, seed: u64, a: str, b: str) -> Option<Piece> {
     .Some(whole_piece(recital(r, seed, p)))
 }
 
-/// The pieces's JSON description, or `None` when the ids are not known.
-pub fn piece_json(raga_id: str, seed: u64, a: str, b: str) -> Option<str> {
-    let piece = match piece_for(raga_id, seed, a, b) {
-        .Some(x) => x
-        .None => return .None
-    }
-    let raga_id2 = piece.recital.raga.id.clone()
-    let raga_name = piece.recital.raga.name.clone()
-    let up = up_line(piece.recital.raga.up.view_of())
-    let down = down_line(piece.recital.raga.down.view_of())
-    let leads = piece.recital.leads.clone()
-    .Some(std.json.encode(PieceJson {
-        raga: raga_id2,
-        name: raga_name,
-        leads,
-        up,
-        down,
+/// A dealt piece, as the page and the API show it.
+pub fn piece_view(piece: Piece) -> PieceView {
+    PieceView {
+        raga: piece.recital.raga.id.clone(),
+        name: piece.recital.raga.name.clone(),
+        leads: piece.recital.leads.clone(),
+        up: up_line(piece.recital.raga.up.view_of()),
+        down: down_line(piece.recital.raga.down.view_of()),
         seconds: piece.seconds,
         fade_in: piece.fade_in,
         fade_out: piece.fade_out,
-    }))
+    }
+}
+
+/// A dealt piece's JSON description, or `None` when the ids are not known.
+pub fn piece_json(raga_id: str, seed: u64, a: str, b: str) -> Option<str> {
+    match piece_for(raga_id, seed, a, b) {
+        .Some(piece) => .Some(std.json.encode(piece_view(piece)))
+        .None => .None
+    }
 }
 
 /// Every raga, as the page lists them.
-pub fn ragas_json() -> str {
-    let items: Vec<RagaJson> = []
+pub fn raga_views() -> Vec<RagaView> {
+    let items: Vec<RagaView> = []
     for r in ragas() {
-        items.push(RagaJson {
+        items.push(RagaView {
             id: r.id.clone(),
             name: r.name.clone(),
             up: up_line(r.up.view_of()),
             down: down_line(r.down.view_of()),
         })
     }
-    std.json.encode(items)
+    items
+}
+
+/// Every raga as JSON, for the page.
+pub fn ragas_json() -> str {
+    std.json.encode(raga_views())
 }
 
 /// The three lead pairs, with the names the page shows.
-pub fn pairs_json() -> str {
-    let items: Vec<PairJson> = []
+pub fn pair_views() -> Vec<PairView> {
+    let items: Vec<PairView> = []
     for p in pairs() {
-        items.push(PairJson {
+        items.push(PairView {
             id: "${lead_id(p.first)}-${lead_id(p.second)}",
             label: "${lead_name(p.first)} and ${lead_name(p.second)}",
         })
     }
-    std.json.encode(items)
+    items
 }
 
+/// The lead pairs as JSON, for the page.
+pub fn pairs_json() -> str {
+    std.json.encode(pair_views())
+}
 
 /// Renders one whole piece: interleaved stereo f32 at `sample_rate`.
 pub fn render_piece(raga_id: str, seed: u64, a: str, b: str, sample_rate: u32) -> Option<Vec<f32>> {

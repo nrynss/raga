@@ -8,9 +8,18 @@ pub struct Health {
     pub status: str,
 }
 
-@derive(std.Json)
-pub struct ApiError {
-    pub error: str,
+/// A piece asked for by a raga or lead pair that does not exist.
+@derive(Copy, Eq, Show)
+pub enum NotFound {
+    Piece,
+}
+
+impl http.Status for NotFound {
+    fn status(e: Self) -> u16 {
+        match e {
+            NotFound.Piece => 404u16,
+        }
+    }
 }
 
 @derive(http.Api)
@@ -25,18 +34,22 @@ pub service RagaApi {
     fn wasm_module() -> http.Response
 
     @http.get(path: "/healthz", description: "Whether the server is up")
-    fn healthz() -> http.Response
+    fn healthz() -> Health
 
     @http.get(path: "/api/ragas", description: "All 15 ragas with their arohana and avarohana")
-    fn api_ragas() -> http.Response
+    fn api_ragas() -> Vec<raga.RagaView>
+
+    @http.get(path: "/api/pairs", description: "The three pairs of lead instruments")
+    fn api_pairs() -> Vec<raga.PairView>
 
     @http.get(path: "/api/piece", description: "One piece, dealt from ids and a seed: its name, lines and length")
     @http.query_params(raga_id: "raga", seed, a, b)
-    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.Response
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> raga.PieceView
+        fails { NotFound }
 
     @http.get(path: "/api/wav", description: "One piece, rendered to a 16-bit stereo WAV file")
     @http.query_params(raga_id: "raga", seed, a, b)
-    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.Response
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>> fails { NotFound }
 }
 
 /// The static files, read once at startup.
@@ -44,14 +57,6 @@ priv struct Page {
     html: Vec<u8>,
     js: Vec<u8>,
     wasm: Vec<u8>,
-}
-
-priv fn json_body(status: u16, body: str) -> http.Response {
-    http.Response.text(status, body.clone()).with_content_type("application/json")
-}
-
-priv fn api_error(status: u16, message: str) -> http.Response {
-    json_body(status, std.json.encode(ApiError { error: message.clone() }))
 }
 
 /// Splits interleaved stereo f32 into the two channels `wav_of` takes.
@@ -80,28 +85,34 @@ pub layer RagaApiLive(page: Page): RagaApi {
         http.Response.bytes(200u16, page.wasm.clone()).with_content_type("application/wasm")
     }
 
-    fn healthz() -> http.Response {
-        http.Response.json(200u16, Health { status: "ok" })
+    fn healthz() -> Health {
+        Health { status: "ok" }
     }
 
-    fn api_ragas() -> http.Response {
-        json_body(200u16, raga.ragas_json())
+    fn api_ragas() -> Vec<raga.RagaView> {
+        raga.raga_views()
     }
 
-    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> http.Response {
-        match raga.piece_json(raga_id, seed, a, b) {
-            .Some(body) => json_body(200u16, body)
-            .None => api_error(404u16, "no such raga or lead pair")
+    fn api_pairs() -> Vec<raga.PairView> {
+        raga.pair_views()
+    }
+
+    fn api_piece(raga_id: str, seed: u64, a: str, b: str) -> raga.PieceView
+        fails { NotFound } {
+        let piece = match raga.piece_for(raga_id, seed, a, b) {
+            .Some(p) => p
+            .None => fail NotFound.Piece
         }
+        raga.piece_view(piece)
     }
 
-    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.Response {
+    fn api_wav(raga_id: str, seed: u64, a: str, b: str) -> http.With<Vec<u8>> fails { NotFound } {
         let pcm = match raga.render_piece(raga_id, seed, a, b, raga.SAMPLE_RATE) {
             .Some(v) => v
-            .None => return api_error(404u16, "no such raga or lead pair")
+            .None => fail NotFound.Piece
         }
         let file = raga.wav_of(channels_of(pcm.view_of()), raga.SAMPLE_RATE)
-        http.Response.bytes(200u16, file).with_content_type("audio/wav")
+        http.With.ok(file).with_header("Content-Type", "audio/wav")
     }
 }
 
