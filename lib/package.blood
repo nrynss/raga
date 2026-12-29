@@ -1,0 +1,7 @@
+Package {
+    name: "raga"
+    version: "0.1.0"
+    // Pure music writing and sound: no host access, so it also builds for wasm32.
+    caps: []
+    test_caps: [.Fs]
+}

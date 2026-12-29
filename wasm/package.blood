@@ -1,0 +1,16 @@
+/// The browser half: `@export` shims over the pure `raga` package, built with
+/// `blood build raga.wasm --target wasm32-unknown-unknown --emit cdylib -o web/raga.wasm`.
+Package {
+    name: "raga.wasm"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "raga" }
+    ]
+    ffi: Ffi {
+        symbols: [
+            "raga_probe",
+            "raga_chance_hash",
+        ]
+    }
+}

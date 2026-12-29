@@ -3,3 +3,11 @@ dist/
 .vite/
 *.wav
 .DS_Store
+
+# Blood: store, fetched packages, scratch and build outputs
+.blood/
+scratch/
+*.wasm
+/bin/
+/target/
+.nasca/

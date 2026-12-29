@@ -1,0 +1,17 @@
+namespace raga
+
+test "chance matches the TypeScript original" {
+    // Hashes measured from src/chance.ts with parts.join("|").
+    assert chance_hash(["order", "0"]) == 2577589944u32
+    assert chance_hash(["order", "1"]) == 3857261188u32
+    assert chance_hash(["human", "0"]) == 1741042678u32
+    assert chance_hash(["pan", "flute", "61.296011"]) == 1024027659u32
+    assert chance_hash(["string", "3"]) == 3542946003u32
+    // The parts are joined with "|", so these two are the same input by design.
+    assert chance_hash(["a|b"]) == chance_hash(["a", "b"])
+    // Different parts give different hashes.
+    assert chance_hash(["order", "0"]) != chance_hash(["order", "1"])
+    // The same parts always give the same number.
+    assert chance(["order", "0"]) == chance(["order", "0"])
+    assert 0.0 <= chance(["order", "0"]) && chance(["order", "0"]) < 1.0
+}

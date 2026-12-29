@@ -1,0 +1,4 @@
+namespace raga.server
+
+/// Placeholder until the routes land in this same file.
+pub fn main() {}

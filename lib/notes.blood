@@ -1,0 +1,82 @@
+namespace raga
+
+// What the writing half (`recital`, `carnatic`) hands to the playing half (`synth`).
+
+/// Each has its own volume. `Moments` carries the tune.
+@derive(Copy, Eq, Show)
+pub enum Layer {
+    Background,
+    Beats,
+    Moments,
+}
+
+/// The mridangam is `Thom` (low head), `Nam` (high head) and `Tap` (dry). `Bowl` is the jalatharangam.
+@derive(Copy, Eq, Show)
+pub enum Sound {
+    Pad,
+    Tap,
+    Tanpura,
+    Flute,
+    Thom,
+    Nam,
+    Guitar,
+    Bowl,
+}
+
+/// One note as the writing half leaves it and the playing half takes it.
+pub struct Note {
+    pub layer: Layer,
+    pub sound: Sound,
+    /// A MIDI note number, which need not be whole: the ragas are not in the piano's tuning.
+    pub midi: f64,
+    /// When it starts, in eighths: from the beginning in a recital, from the current step in `carnatic`.
+    pub at: f64,
+    /// In eighths.
+    pub length: f64,
+    /// 0 to 1.
+    pub gain: f64,
+    /// Starts this many semitones off its pitch and slides to it. 0 is none.
+    pub slide: f64,
+    /// Swings about its pitch by this many cents each way. 0 is none.
+    pub shake: f64,
+    /// Softer strokes that keep the note going, one every sixteenth: how loud each is beside the first.
+    /// Empty is none.
+    pub roll: Vec<f64>,
+}
+
+/// A note with no slide, no shake and no roll.
+pub fn note(layer: Layer, sound: Sound, midi: f64, at: f64, length: f64, gain: f64) -> Note {
+    Note {
+        layer,
+        sound,
+        midi,
+        at,
+        length,
+        gain,
+        slide: 0.0,
+        shake: 0.0,
+        roll: Vec.new(),
+    }
+}
+
+/// What `carnatic` plays for. A recital always uses a plain day: `{ night: false, hard: false, alive: 1 }`.
+pub struct Scene {
+    /// Thins the drum out, and leaves out the pad under the tanpura.
+    pub night: bool,
+    /// Troubled times: the wandering flute and the quick strokes of the drum rest.
+    pub hard: bool,
+    /// How many there are to play for. The wandering flute rests at 0.
+    pub alive: f64,
+}
+
+/// A plain day.
+pub fn day() -> Scene {
+    Scene { night: false, hard: false, alive: 1.0 }
+}
+
+pub struct FluteSettings {
+    /// 0 to 1: how often the wandering flute plays by day.
+    pub density: f64,
+    /// 0 to 1: how much its notes slide and swing.
+    pub gamaka: f64,
+}

@@ -1,0 +1,12 @@
+/// The native half: serves the page, the wasm and the JSON API.
+/// Its routes are what `nasca discover` reads.
+Package {
+    name: "raga.server"
+    version: "0.1.0"
+    entry: "raga.server.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "raga" }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

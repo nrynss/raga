@@ -1,0 +1,15 @@
+namespace raga.wasm
+
+/// A probe, so a loader can prove the module came up. Returns the FNV offset basis.
+@export("raga_probe")
+pub fn probe() -> u32 {
+    0x811c9dc5
+}
+
+/// The raw chance hash of a `|`-joined list of parts, so the page can check the
+/// wasm against the original from JavaScript.
+@export("raga_chance_hash")
+pub fn chance_hash_export(input: [u8]) -> u32 {
+    let text = std.text.from_utf8_slice(input) ?? ""
+    raga.chance_hash(text.split("|"))
+}
