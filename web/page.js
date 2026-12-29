@@ -1,4 +1,4 @@
-// The Valve Set — the receiver's brain.
+// The Valve Set: the receiver's brain.
 //
 // Loads the main wasm for lists, piece descriptions and WAV encoding. Whole
 // pieces are rendered in a Web Worker (the script lives in index.html) so the
@@ -1162,7 +1162,7 @@ function renderPiece() {
   centerStation(spec.raga, !firstPresent);
   firstPresent = false;
   updateUrl();
-  document.title = `${meta.name} — Raga`;
+  document.title = `${meta.name} · Raga`;
   dom.live.textContent = `${meta.name}, ${meta.leads.join(" and ")}, ${fmtTime(meta.seconds)}.`;
 }
 
@@ -1385,9 +1385,9 @@ async function copyLink() {
     ta.select();
     const ok = document.execCommand("copy");
     ta.remove();
-    notice(ok ? "Link copied" : "Could not copy — the address bar holds the link");
+    notice(ok ? "Link copied" : "Could not copy. The address bar holds the link.");
   } catch {
-    notice("Could not copy — the address bar holds the link");
+    notice("Could not copy. The address bar holds the link.");
   }
 }
 
