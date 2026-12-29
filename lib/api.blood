@@ -87,13 +87,17 @@ pub fn ragas_json() -> str {
     std.json.encode(raga_views())
 }
 
-/// The three lead pairs, with the names the page shows.
+/// The lead pairs, both orders of each, with the names the page shows.
 pub fn pair_views() -> Vec<PairView> {
     let items: Vec<PairView> = []
     for p in pairs() {
         items.push(PairView {
             id: "${lead_id(p.first)}-${lead_id(p.second)}",
-            label: "${lead_name(p.first)} and ${lead_name(p.second)}",
+            label: "${lead_name(p.first)}, then ${lead_name(p.second)}",
+        })
+        items.push(PairView {
+            id: "${lead_id(p.second)}-${lead_id(p.first)}",
+            label: "${lead_name(p.second)}, then ${lead_name(p.first)}",
         })
     }
     items

@@ -34,14 +34,34 @@ pub fn pairs() -> Vec<Pair> {
     all
 }
 
-/// The pair of these lead ids, if it is one of the three.
-pub fn pair_of_ids(first: str, second: str) -> Option<Pair> {
-    for p in pairs() {
-        if lead_id(p.first) == first && lead_id(p.second) == second {
-            return .Some(p)
-        }
+/// The lead with this id, if there is one.
+pub fn lead_by_id(id: str) -> Option<Lead> {
+    if id == "flute" {
+        return .Some(Lead.Flute)
+    }
+    if id == "bowl" {
+        return .Some(Lead.Bowl)
+    }
+    if id == "guitar" {
+        return .Some(Lead.Guitar)
     }
     .None
+}
+
+/// The pair of these lead ids, in this order, if they are two different instruments.
+pub fn pair_of_ids(first: str, second: str) -> Option<Pair> {
+    let a = match lead_by_id(first) {
+        .Some(x) => x
+        .None => return .None
+    }
+    let b = match lead_by_id(second) {
+        .Some(x) => x
+        .None => return .None
+    }
+    if a == b {
+        return .None
+    }
+    .Some(Pair { first: a, second: b })
 }
 
 /// What a lead is called by the page: `bowl` is the jade bowl.

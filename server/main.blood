@@ -39,7 +39,7 @@ pub service RagaApi {
     @http.get(path: "/api/ragas", description: "All 15 ragas with their arohana and avarohana")
     fn api_ragas() -> http.With<Vec<raga.RagaView>>
 
-    @http.get(path: "/api/pairs", description: "The three pairs of lead instruments")
+    @http.get(path: "/api/pairs", description: "The lead instruments, in the order they play")
     fn api_pairs() -> http.With<Vec<raga.PairView>>
 
     @http.get(path: "/api/piece", description: "One piece, dealt from ids and a seed: its name, lines and length")

@@ -60,8 +60,11 @@ assert.equal(ragas[0].up, "S R₂ G₃ P D₂ Ṡ");
 assert.equal(ragas.find((r) => r.id === "hindolam").down, "Ṡ N₂ D₁ M₁ G₂ S");
 
 const pairs = JSON.parse(outCall(e.raga_pairs_json_len, e.raga_pairs_json));
-assert.deepEqual(pairs.map((p) => p.id), ["flute-bowl", "flute-guitar", "bowl-guitar"]);
-assert.equal(pairs[0].label, "flute and jalatharangam");
+assert.deepEqual(pairs.map((p) => p.id), [
+  "flute-bowl", "bowl-flute", "flute-guitar", "guitar-flute", "bowl-guitar", "guitar-bowl",
+]);
+assert.equal(pairs[0].label, "flute, then jalatharangam");
+assert.equal(pairs[1].label, "jalatharangam, then flute");
 
 // 3. A piece: meta, frames, render, WAV.
 function pieceCall(spec) {
@@ -154,4 +157,4 @@ assert.equal(view.getUint16(22, true), 2);
 assert.equal(view.getUint16(34, true), 16);
 assert.equal(view.getUint32(40, true), frames * 4);
 
-console.log(`ok: ${wasmPath} (probe, 3 hashes, 15 ragas, 3 pairs, piece meta/render/wav)`);
+console.log(`ok: ${wasmPath} (probe, 3 hashes, 15 ragas, 6 pair orders, piece meta/render/wav)`);

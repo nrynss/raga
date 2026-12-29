@@ -1,13 +1,9 @@
-node_modules/
-dist/
-.vite/
-*.wav
-.DS_Store
-
-# Blood: store, fetched packages, scratch and build outputs
+# Blood store, fetched packages, scratch, build outputs and tooling state
 .blood/
 scratch/
-*.wasm
 /bin/
 /target/
 .nasca/
+*.wasm
+*.wav
+.DS_Store

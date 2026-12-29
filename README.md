@@ -1,96 +1,96 @@
 # Raga
 
-Carnatic ragas made in the browser. A program writes the notes, and Web Audio plays them. There are no
-samples, no AI models and no music libraries.
+Carnatic ragas made in the browser. Everything is written in [Blood](https://bloodlang.dev): the ragas, the
+notation, the writing of pieces, the synthesis, and the server that hands them out. There are no samples, no AI
+models and no music libraries.
+
+The notes and the sound run as WebAssembly in the page. The same `raga` package is linked into a native server
+that serves the page and answers a JSON API, whose contract is `openapi.yaml`, written by
+[nasca](https://vimanam.dev/nasca) from the server's routes.
 
 It was made for [Kindread](https://kindread.nryn.dev), where it was the music of the home page and of video
-clips. This copy was made in December 2026, before Kindread's planned move to electronic music, so that the ragas
-are kept. It comes from the repository
-`ai-ville`, commit `94bbf3e`, folder `web/src/music/`. With the same seed it writes the same notes as it did
-there.
+clips. The TypeScript original came from the repository `ai-ville`, commit `94bbf3e`, folder
+`web/src/music/`. It was ported to Blood in December 2026; `lib/testdata/fingerprints.json` was made with
+Kindread's own code and the tests hold the Blood writing to it, so with the same seed it still writes the same
+notes.
 
-## Run, listen and test
+## Build, test and run
 
-You need [Bun](https://bun.sh).
-
-```bash
-bun install
-bun run dev        # then open the address it prints
-```
-
-On the page, choose a raga or shuffle all 15, choose the two lead instruments, and press Play. It shows the
-raga's scale going up and coming down. **Download WAV** saves the piece whose name is shown. The file's name
-holds the raga, the instruments and the seed, which is all it takes to make the same piece again.
+You need Blood 0.0.23 (`blood`), and `node` for the wasm check script.
 
 ```bash
-bun test
-bun run typecheck
-bun run build      # writes the page to dist/
-bun run preview    # serves dist/
+blood pkg lock     # fetch pkg/http from the package store
+
+blood check
+blood lint
+blood test         # the ported tests, including the Kindread fingerprints
+
+# the browser half: the ragas and the sound as WebAssembly
+blood build raga.wasm --target wasm32-unknown-unknown --emit cdylib -o web/raga.wasm
+node scripts/verify-wasm.mjs
+
+# the native half: the page and the API (run from the repository root)
+blood build server -o bin/raga-server
+PORT=8080 ./bin/raga-server
 ```
 
-The built page must come from a web server. It does not work when opened as a file.
+Open `http://localhost:8080/`. On the page, choose a raga or shuffle all 15, choose the two lead instruments,
+and press Play. It shows the raga's scale going up and coming down. **Download WAV** saves the piece whose name
+is shown. The file's name holds the raga, the instruments and the seed, which is all it takes to make the same
+piece again. The page renders a whole piece in the wasm before it starts playing, so there is a short wait.
 
-## Use it in another project
+`evidence.json` and `openapi.yaml` are the nasca contract of the server. Regenerate them after changing a route:
 
-Copy `src/` without `page.ts`, or add this folder as a dependency (`bun add ../raga`). It is TypeScript and is
-not compiled first, so the other project needs a tool that reads TypeScript, such as Vite or Bun.
-
-Play the ragas one after another, shuffled, until told to stop:
-
-```ts
-import { RagaPlayer } from "raga";
-
-let player: RagaPlayer | undefined;
-
-button.addEventListener("click", () => {
-  // Browsers allow sound only after a click, so make the context here.
-  player ??= new RagaPlayer(new AudioContext({ latencyHint: "playback" }));
-  player.onRaga = ({ raga, leads }) => console.log(raga.name, leads);
-  void player.on(); // and player.off() to fade out
-});
+```bash
+nasca init         # once per checkout
+nasca discover
+nasca assemble
 ```
 
-Make one piece and save it, or play it from any place:
+## The server's API
 
-```ts
-import { PiecePlayer, RAGAS, recital, recordPiece, wavOfBuffer, wholePiece } from "raga";
+| Route | What it answers |
+| --- | --- |
+| `GET /` | The listening page |
+| `GET /page.js` | The page's script, which loads the wasm and drives it |
+| `GET /raga.wasm` | The ragas, the writing and the sound as WebAssembly |
+| `GET /healthz` | `{"status":"ok"}` |
+| `GET /api/ragas` | All 15 ragas with their arohana and avarohana in notation |
+| `GET /api/pairs` | The lead instruments, in either order they can play |
+| `GET /api/piece?raga=&seed=&a=&b=` | One piece: its raga, leads, notation, length and fades |
+| `GET /api/wav?raga=&seed=&a=&b=` | The same piece rendered to a 16-bit stereo 48 kHz WAV |
 
-const kalyani = RAGAS.find((r) => r.id === "kalyani")!;
-const piece = wholePiece(recital(kalyani, 42, ["flute", "guitar"])); // 42 is the seed
-
-const wav = wavOfBuffer(await recordPiece(piece)); // an ArrayBuffer with the file
-
-const player = new PiecePlayer(); // in a click
-player.play(piece, 10); // from 10 seconds in
-```
-
-- `piecesOf({ title: "My film", music: "revati" }, 90)` gives music that lasts exactly 90 seconds. Leave
-  `music` out to have the title choose the raga. The guitar is always one of the two instruments.
-- `recordExactly(piece)` can stand in for `recordPiece(piece)` when the same piece must give the same samples every
-  time. It is slower.
-- `recital()` needs no browser: it only returns notes, so another synthesiser could play them.
-- `sing(raga, tune)` puts a short tune into a raga, and `climb(raga, tune)` turns it into a run upwards.
-  A recital uses neither.
+`a` and `b` are lead ids (`flute`, `bowl`, `guitar`), and `seed` is an integer. An unknown raga or pair gives
+404. A missing or malformed query gives 400.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `index.html`, `src/page.ts` | The listening page |
-| `src/index.ts` | What another project can import |
-| `src/raga.ts` | The ragas and talas, the tuning, and how a phrase moves in a raga (`sing`, `climb`, `wander`) |
-| `src/carnatic.ts` | The tanpura, the mridangam, a wandering flute, and gamaka (slides and swings) |
-| `src/recital.ts` | Writes a piece of about a minute; `RagaPlayer` plays them shuffled, without end |
-| `src/ahead.ts` | Music for a given time, recording into memory, and `PiecePlayer` |
-| `src/exact.ts` | Recording that gives the same samples every time |
-| `src/synth.ts` | Turns notes into sound |
-| `src/strings.ts` | The guitar's string |
-| `src/notation.ts` | Writes a scale as S R₂ G₃ … |
-| `src/notes.ts` | The types shared by the writing and the playing half |
-| `src/chance.ts` | A random number that depends only on what it is given |
-| `src/wav.ts` | Writes a WAV file |
-| `test/` | The tests. `fingerprints.json` was made with Kindread's own code, and shows if the notes ever change |
+| `workspace.blood` | The workspace of the three packages: `lib`, `wasm`, `server` |
+| `lib/raga.blood` | The ragas and talas, the tuning, and how a phrase moves in a raga (`sing`, `climb`, `wander`) |
+| `lib/carnatic.blood` | The tanpura, the mridangam, a wandering flute, and gamaka (slides and swings) |
+| `lib/recital.blood` | Writes a piece of about a minute, from a raga, a seed and a pair of leads |
+| `lib/ahead.blood` | Music for a given time, and one whole piece with its fades |
+| `lib/notation.blood` | Writes a scale as S R₂ G₃ … |
+| `lib/notes.blood` | The `Note`, `Layer` and `Sound` types shared by the writing and the playing half |
+| `lib/chance.blood` | A number from 0 to 1 that depends only on what it is given |
+| `lib/wav.blood` | Writes a WAV file |
+| `lib/api.blood` | Deals a piece from ids and a seed, and describes it (`PieceView`, `RagaView`, `PairView`) |
+| `lib/dsp.blood` | Oscillators, filters, noise, envelopes, panning, the limiter and the waveshapers |
+| `lib/strings.blood` | The guitar's plucked string |
+| `lib/synth.blood` | The eight voices and the mix: pad, tanpura, flute, guitar, bowl, thom, nam, tap |
+| `lib/render.blood` | Renders notes to stereo samples: the room echo, the tone and the fade |
+| `lib/testdata/fingerprints.json` | Prints made with Kindread's own code, held as a test |
+| `wasm/` | The `@export` shims the page calls; built to `web/raga.wasm` |
+| `server/` | The HTTP API, `@derive(http.Api)` over `pkg/http`; nasca reads its routes |
+| `web/index.html`, `web/page.js` | The listening page: loads the wasm, plays what it renders, offers the WAV |
+| `scripts/verify-wasm.mjs` | Checks the built wasm from Node: lists, a whole piece, its WAV |
+| `openapi.yaml`, `evidence.json` | The API contract and its source evidence, written by nasca |
+
+The wasm is stateless: every call carries the raga id, seed and two lead ids, and answers through a buffer the
+page allocates. `raga_piece_render` fills interleaved stereo f32 samples, and the page plays them from an
+`AudioBuffer`.
 
 ## Ragas
 
@@ -129,7 +129,7 @@ dot is silence.
 | Misra Chapu | 14 | `B.tN.tT.tNT.N.` |
 | Khanda Chapu | 10 | `B.tNT.T.tN` |
 
-Recitals use only Adi. The other three work with `mridangam()` in `src/carnatic.ts`.
+Recitals use only Adi. The other three work with `mridangam()` in `lib/carnatic.blood`.
 
 ## How a piece is built
 
@@ -160,23 +160,26 @@ flute and the guitar play from the C above it, and the bowls from one octave hig
 - **Music that followed a simulation.** Another mode gave each creature its own tune, sung in a raga, and played
   it when something happened to that creature. It depended on Kindread's recorded runs, so it is not here. To
   read it, look in `ai-ville` at commit `94bbf3e`, in `composer.ts`, `carnatic.ts` and `theme.ts` under
-  `web/src/music/`, for example:
-  `git show 94bbf3e:web/src/music/composer.ts`. `sing`, `climb` and `flute` were written for that mode, and are
-  kept here because they stand on their own.
+  `web/src/music/`, for example: `git show 94bbf3e:web/src/music/composer.ts`. `sing`, `climb` and `flute` were
+  written for that mode, and are kept here because they stand on their own.
 - The Western chords, the instruments of the tribes, the wind of the hard seasons, and the test page.
-- `clipPiece`, which named a clip's music after its run and day. `piecesOf({ title: "<run> <day>" }, seconds)[0]`
-  gives the same piece.
+- `clipPiece`, which named a clip's music after its run and day. `pieces_of("<run> <day>", .None, seconds)` (in
+  `lib/ahead.blood`) gives the same piece.
 
 ## Known limits
 
 - The phrases come from simple rules and chance. They are not compositions, and the rules know nothing of a
   raga's own characteristic phrases.
 - Each raga has one set of notes, resting notes and swings. A swing has the same speed in every raga.
-- `RagaPlayer` cannot be told which raga to play. Use `PiecePlayer` for that, as the page does.
-- `recordExactly` was written for Chrome. Another browser, or another version, may give slightly different
-  samples, though the notes are the same.
-- A recording is made in memory and takes a while: about ten seconds for a piece of a minute on the computer it
-  was tested on. One minute of WAV is about 11.5 MB.
+- The page deals the pieces; the server only answers one piece or its WAV at a time.
+- Rendering a piece of a minute takes several seconds, and the page waits for the whole piece before playing
+  it. One minute of WAV is about 11.5 MB.
+- The oscillators are band-limited saw and triangle waves and the filters are recomputed by hand, not the
+  browser's PeriodicWave tables and k-rate AudioParams; the echo is a partitioned FFT convolution of an impulse
+  response generated the same way, and the limiter is a feed-forward approximation of `DynamicsCompressorNode`.
+  The notes and their timing are identical to the TypeScript's; the samples are close, not bit-identical.
+- The four static and WAV responses declare their media type but no JSON schema, so `nasca check` reports
+  `missing-response-schema` for them.
 
 ## Licence
 

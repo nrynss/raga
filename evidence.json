@@ -1,0 +1,755 @@
+{
+  "openapi": "3.1.0",
+  "format_version": "1.2",
+  "$schema": "https://vimanam.dev/nasca/schemas/evidence-v1.schema.json",
+  "provenance": {
+    "commit": "28c200e42add641bb977c3fc95395028e897371f",
+    "nasca_version": "0.10.0",
+    "generated_at": "2026-12-29T10:51:26Z"
+  },
+  "elements": {
+    "/components/schemas/Health": {
+      "evidence": "static",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 6,
+        "end_line": 9
+      }
+    },
+    "/components/schemas/Health/description": {
+      "evidence": "inferred"
+    },
+    "/components/schemas/Health/properties/status": {
+      "evidence": "static",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 8,
+        "end_line": 8
+      }
+    },
+    "/components/schemas/PairView": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 16,
+        "end_line": 20
+      }
+    },
+    "/components/schemas/PairView/description": {
+      "evidence": "inferred"
+    },
+    "/components/schemas/PairView/properties/id": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 18,
+        "end_line": 18
+      }
+    },
+    "/components/schemas/PairView/properties/label": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 19,
+        "end_line": 19
+      }
+    },
+    "/components/schemas/PieceView": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 23,
+        "end_line": 34
+      }
+    },
+    "/components/schemas/PieceView/description": {
+      "evidence": "inferred"
+    },
+    "/components/schemas/PieceView/properties/down": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 30,
+        "end_line": 30
+      }
+    },
+    "/components/schemas/PieceView/properties/fade_in": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 32,
+        "end_line": 32
+      }
+    },
+    "/components/schemas/PieceView/properties/fade_out": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 33,
+        "end_line": 33
+      }
+    },
+    "/components/schemas/PieceView/properties/leads": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 28,
+        "end_line": 28
+      }
+    },
+    "/components/schemas/PieceView/properties/leads/items": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 28,
+        "end_line": 28
+      }
+    },
+    "/components/schemas/PieceView/properties/name": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 26,
+        "end_line": 26
+      }
+    },
+    "/components/schemas/PieceView/properties/raga": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 25,
+        "end_line": 25
+      }
+    },
+    "/components/schemas/PieceView/properties/seconds": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 31,
+        "end_line": 31
+      }
+    },
+    "/components/schemas/PieceView/properties/up": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 29,
+        "end_line": 29
+      }
+    },
+    "/components/schemas/RagaView": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 7,
+        "end_line": 13
+      }
+    },
+    "/components/schemas/RagaView/description": {
+      "evidence": "inferred"
+    },
+    "/components/schemas/RagaView/properties/down": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 12,
+        "end_line": 12
+      }
+    },
+    "/components/schemas/RagaView/properties/id": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 9,
+        "end_line": 9
+      }
+    },
+    "/components/schemas/RagaView/properties/name": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 10,
+        "end_line": 10
+      }
+    },
+    "/components/schemas/RagaView/properties/up": {
+      "evidence": "static",
+      "citation": {
+        "file": "lib/api.blood",
+        "start_line": 11,
+        "end_line": 11
+      }
+    },
+    "/paths/GET ~1": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 27,
+        "end_line": 27
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 77,
+          "end_line": 77,
+          "kind": "helper",
+          "name": "home"
+        }
+      ]
+    },
+    "/paths/GET ~1/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 78,
+        "end_line": 78
+      }
+    },
+    "/paths/GET ~1/responses/200/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1pairs": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 42,
+        "end_line": 42
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 16,
+          "end_line": 20,
+          "kind": "type_definition",
+          "name": "PairView"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 97,
+          "end_line": 97,
+          "kind": "helper",
+          "name": "api_pairs"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1pairs/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 97,
+        "end_line": 98
+      }
+    },
+    "/paths/GET ~1api~1pairs/responses/200/items": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 97,
+        "end_line": 98
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 16,
+          "end_line": 20,
+          "kind": "type_definition",
+          "name": "PairView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 16,
+          "end_line": 20,
+          "kind": "schema_ref",
+          "name": "PairView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 18,
+          "end_line": 18,
+          "kind": "type_definition",
+          "name": "PairView.id"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 19,
+          "end_line": 19,
+          "kind": "type_definition",
+          "name": "PairView.label"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1pairs/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 45,
+        "end_line": 45
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 23,
+          "end_line": 34,
+          "kind": "type_definition",
+          "name": "PieceView"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 101,
+          "end_line": 101,
+          "kind": "helper",
+          "name": "api_piece"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1piece/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/parameters/0": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1piece/parameters/0/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/parameters/1": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1piece/parameters/1/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/parameters/2": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1piece/parameters/2/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/parameters/3": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1piece/parameters/3/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 101,
+        "end_line": 107
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 23,
+          "end_line": 34,
+          "kind": "type_definition",
+          "name": "PieceView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 23,
+          "end_line": 34,
+          "kind": "schema_ref",
+          "name": "PieceView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 25,
+          "end_line": 25,
+          "kind": "type_definition",
+          "name": "PieceView.raga"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 26,
+          "end_line": 26,
+          "kind": "type_definition",
+          "name": "PieceView.name"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 28,
+          "end_line": 28,
+          "kind": "type_definition",
+          "name": "PieceView.leads"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 29,
+          "end_line": 29,
+          "kind": "type_definition",
+          "name": "PieceView.up"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 30,
+          "end_line": 30,
+          "kind": "type_definition",
+          "name": "PieceView.down"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 31,
+          "end_line": 31,
+          "kind": "type_definition",
+          "name": "PieceView.seconds"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 32,
+          "end_line": 32,
+          "kind": "type_definition",
+          "name": "PieceView.fade_in"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 33,
+          "end_line": 33,
+          "kind": "type_definition",
+          "name": "PieceView.fade_out"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1piece/responses/404": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 20,
+        "end_line": 20
+      }
+    },
+    "/paths/GET ~1api~1piece/responses/404/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1piece/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1ragas": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 39,
+        "end_line": 39
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 7,
+          "end_line": 13,
+          "kind": "type_definition",
+          "name": "RagaView"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 93,
+          "end_line": 93,
+          "kind": "helper",
+          "name": "api_ragas"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1ragas/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 93,
+        "end_line": 94
+      }
+    },
+    "/paths/GET ~1api~1ragas/responses/200/items": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 93,
+        "end_line": 94
+      },
+      "depends_on": [
+        {
+          "file": "lib/api.blood",
+          "start_line": 7,
+          "end_line": 13,
+          "kind": "type_definition",
+          "name": "RagaView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 7,
+          "end_line": 13,
+          "kind": "schema_ref",
+          "name": "RagaView"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 9,
+          "end_line": 9,
+          "kind": "type_definition",
+          "name": "RagaView.id"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 10,
+          "end_line": 10,
+          "kind": "type_definition",
+          "name": "RagaView.name"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 11,
+          "end_line": 11,
+          "kind": "type_definition",
+          "name": "RagaView.up"
+        },
+        {
+          "file": "lib/api.blood",
+          "start_line": 12,
+          "end_line": 12,
+          "kind": "type_definition",
+          "name": "RagaView.down"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1ragas/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 50,
+        "end_line": 50
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 110,
+          "end_line": 110,
+          "kind": "helper",
+          "name": "api_wav"
+        }
+      ]
+    },
+    "/paths/GET ~1api~1wav/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/parameters/0": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1wav/parameters/0/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/parameters/1": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1wav/parameters/1/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/parameters/2": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1wav/parameters/2/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/parameters/3": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 51,
+        "end_line": 51
+      }
+    },
+    "/paths/GET ~1api~1wav/parameters/3/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 117,
+        "end_line": 117
+      }
+    },
+    "/paths/GET ~1api~1wav/responses/404": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 20,
+        "end_line": 20
+      }
+    },
+    "/paths/GET ~1api~1wav/responses/404/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1api~1wav/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1healthz": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 36,
+        "end_line": 36
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 6,
+          "end_line": 9,
+          "kind": "type_definition",
+          "name": "Health"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 89,
+          "end_line": 89,
+          "kind": "helper",
+          "name": "healthz"
+        }
+      ]
+    },
+    "/paths/GET ~1healthz/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 90,
+        "end_line": 90
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 6,
+          "end_line": 9,
+          "kind": "type_definition",
+          "name": "Health"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 6,
+          "end_line": 9,
+          "kind": "schema_ref",
+          "name": "Health"
+        },
+        {
+          "file": "server/main.blood",
+          "start_line": 8,
+          "end_line": 8,
+          "kind": "type_definition",
+          "name": "Health.status"
+        }
+      ]
+    },
+    "/paths/GET ~1healthz/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1page.js": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 30,
+        "end_line": 30
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 81,
+          "end_line": 81,
+          "kind": "helper",
+          "name": "page_js"
+        }
+      ]
+    },
+    "/paths/GET ~1page.js/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1page.js/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 82,
+        "end_line": 82
+      }
+    },
+    "/paths/GET ~1page.js/responses/200/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1page.js/summary": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1raga.wasm": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 33,
+        "end_line": 33
+      },
+      "depends_on": [
+        {
+          "file": "server/main.blood",
+          "start_line": 85,
+          "end_line": 85,
+          "kind": "helper",
+          "name": "wasm_module"
+        }
+      ]
+    },
+    "/paths/GET ~1raga.wasm/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1raga.wasm/responses/200": {
+      "evidence": "cited",
+      "citation": {
+        "file": "server/main.blood",
+        "start_line": 86,
+        "end_line": 86
+      }
+    },
+    "/paths/GET ~1raga.wasm/responses/200/description": {
+      "evidence": "inferred"
+    },
+    "/paths/GET ~1raga.wasm/summary": {
+      "evidence": "inferred"
+    }
+  }
+}

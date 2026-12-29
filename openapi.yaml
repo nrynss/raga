@@ -1,0 +1,213 @@
+openapi: "3.1.0"
+info:
+  title: "raga"
+  version: "0.1.0"
+paths:
+  "/":
+    get:
+      summary: "The listening page."
+      description: "The page that loads raga.wasm and plays what it renders."
+      responses:
+        "200":
+          description: "The page."
+          content:
+            "text/html": {}
+  "/api/pairs":
+    get:
+      summary: "The three pairs of lead instruments."
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/PairView"
+  "/api/piece":
+    get:
+      summary: "One piece, dealt from ids and a seed."
+      description: "Its raga, its lead instruments, both lines in notation, and how long it lasts."
+      parameters:
+        - name: "raga"
+          in: "query"
+          required: true
+          description: "Id of the raga, as listed by /api/ragas."
+          schema:
+            type: "string"
+        - name: "seed"
+          in: "query"
+          required: true
+          description: "Seed that picks the tune: the same seed gives the same piece."
+          schema:
+            type: "integer"
+        - name: "a"
+          in: "query"
+          required: true
+          description: "Id of the first lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+        - name: "b"
+          in: "query"
+          required: true
+          description: "Id of the second lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PieceView"
+        "404":
+          description: "No raga or lead pair has those ids."
+          content:
+            "application/problem+json": {}
+  "/api/ragas":
+    get:
+      summary: "All 15 ragas with their arohana and avarohana."
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/RagaView"
+  "/api/wav":
+    get:
+      summary: "One piece, rendered to a WAV file."
+      description: "The same piece as /api/piece, rendered in Blood: 16-bit stereo PCM at 48000 Hz."
+      parameters:
+        - name: "raga"
+          in: "query"
+          required: true
+          description: "Id of the raga, as listed by /api/ragas."
+          schema:
+            type: "string"
+        - name: "seed"
+          in: "query"
+          required: true
+          description: "Seed that picks the tune: the same seed gives the same piece."
+          schema:
+            type: "integer"
+        - name: "a"
+          in: "query"
+          required: true
+          description: "Id of the first lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+        - name: "b"
+          in: "query"
+          required: true
+          description: "Id of the second lead instrument: flute, bowl or guitar."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "audio/wav": {}
+        "404":
+          description: "No raga or lead pair has those ids."
+          content:
+            "application/problem+json": {}
+  "/healthz":
+    get:
+      summary: "Whether the server is up."
+      responses:
+        "200":
+          description: "OK"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Health"
+  "/page.js":
+    get:
+      summary: "The page's script."
+      description: "The script that drives the wasm: it asks for pieces, plays them and offers their WAV files."
+      responses:
+        "200":
+          description: "The page's script."
+          content:
+            "text/javascript": {}
+  "/raga.wasm":
+    get:
+      summary: "The wasm module."
+      description: "The ragas, the writing and the sound as WebAssembly, loaded by the page."
+      responses:
+        "200":
+          description: "The WebAssembly module."
+          content:
+            "application/wasm": {}
+components:
+  schemas:
+    Health:
+      type: "object"
+      description: "Whether the server is up."
+      required:
+        - "status"
+      properties:
+        status:
+          type: "string"
+    PairView:
+      type: "object"
+      description: "A pair of lead instruments as the page's select list shows them."
+      required:
+        - "id"
+        - "label"
+      properties:
+        id:
+          type: "string"
+        label:
+          type: "string"
+    PieceView:
+      type: "object"
+      description: "One piece as the page and the API show it."
+      required:
+        - "down"
+        - "fade_in"
+        - "fade_out"
+        - "leads"
+        - "name"
+        - "raga"
+        - "seconds"
+        - "up"
+      properties:
+        down:
+          type: "string"
+        fade_in:
+          type: "number"
+        fade_out:
+          type: "number"
+        leads:
+          type: "array"
+          items:
+            type: "string"
+        name:
+          type: "string"
+        raga:
+          type: "string"
+        seconds:
+          type: "number"
+        up:
+          type: "string"
+    RagaView:
+      type: "object"
+      description: "One raga as the page and the API show it."
+      required:
+        - "down"
+        - "id"
+        - "name"
+        - "up"
+      properties:
+        down:
+          type: "string"
+        id:
+          type: "string"
+        name:
+          type: "string"
+        up:
+          type: "string"
