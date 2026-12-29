@@ -14,7 +14,7 @@ paths:
             "text/html": {}
   "/api/pairs":
     get:
-      summary: "The three pairs of lead instruments."
+      summary: "The lead instruments, in the order they play."
       responses:
         "200":
           description: "OK"
