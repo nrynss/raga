@@ -17,7 +17,7 @@ notes.
 
 ## Build, test and run
 
-You need Blood 0.0.23 (`blood`), and `node` for the wasm check script.
+You need Blood 0.0.30 (`blood`), and `node` for the wasm check script.
 
 ```bash
 blood pkg lock     # fetch pkg/http from the package store

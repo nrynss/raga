@@ -124,7 +124,7 @@ pub fn notes_for(raga_id: str, seed: u64, a: str, b: str) -> Option<Vec<NoteView
             gain: n.gain,
             slide: n.slide,
             shake: n.shake,
-            roll: n.roll,
+            roll: n.roll.clone(),
         })
     }
     .Some(items)
