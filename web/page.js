@@ -89,6 +89,7 @@ let currentAudio = null; // { key, buffer }
 let currentFailed = false;
 let nextSpec = null;
 let nextAudio = null;
+let nextFailed = false; // the prefetch failed: leave it until the piece is asked for
 let firstPresent = true;
 let currentNotes = [];
 let melody = [];
@@ -376,7 +377,7 @@ function pump() {
   }
   let req = null;
   if (needsCurrent) req = { key: currentKey, spec: currentSpec };
-  if (!req && nextSpec) {
+  if (!req && nextSpec && !nextFailed) {
     const nk = keyOf(nextSpec);
     if (!nextAudio || nextAudio.key !== nk) req = { key: nk, spec: nextSpec };
   }
@@ -400,9 +401,13 @@ function onWorkerMessage(ev) {
   workerKey = "";
   if (m.type === "failed") {
     console.error("render failed:", m.message);
+    // A wasm instance that has trapped refuses every later call, so start afresh.
+    killWorker();
     if (m.key === currentKey) {
       currentFailed = true;
       failTuning();
+    } else if (nextSpec && m.key === keyOf(nextSpec)) {
+      nextFailed = true;
     }
     pump();
     return;
@@ -522,6 +527,7 @@ function requestPiece(spec) {
 function planNext() {
   const spec = makeSpec(currentSpec ? currentSpec.raga : null, currentSpec ? pairIndexFor(currentSpec) : null);
   nextSpec = spec;
+  nextFailed = false;
   const key = keyOf(spec);
   if (nextAudio && nextAudio.key !== key) nextAudio = null;
 }
